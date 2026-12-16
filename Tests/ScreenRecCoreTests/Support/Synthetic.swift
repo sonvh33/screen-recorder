@@ -66,4 +66,35 @@ enum Synthetic {
     static func tempURL(_ ext: String) -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("screenrec-\(UUID().uuidString).\(ext)")
     }
+
+    /// Kênh trái của bản trộn các track `tracks` (nil = mọi track), 48 kHz.
+    static func readLeft(_ url: URL, tracks: [Int]? = nil) async throws -> [Float] {
+        var left: [Float] = []
+        try await PCMReader.read(url: url, trackIndices: tracks) { chunk in
+            var i = 0
+            while i < chunk.count {
+                left.append(chunk[i])
+                i += 2
+            }
+        }
+        return left
+    }
+
+    /// Năng lượng tại một tần số (thuật toán Goertzel).
+    static func power(_ x: ArraySlice<Float>, freq: Double, sampleRate: Double = 48_000) -> Double {
+        let k = 2 * cos(2 * Double.pi * freq / sampleRate)
+        var s1 = 0.0
+        var s2 = 0.0
+        for v in x {
+            let s0 = Double(v) + k * s1 - s2
+            s2 = s1
+            s1 = s0
+        }
+        return s1 * s1 + s2 * s2 - k * s1 * s2
+    }
+
+    static func rms(_ x: ArraySlice<Float>) -> Double {
+        guard !x.isEmpty else { return 0 }
+        return sqrt(x.reduce(0) { $0 + Double($1) * Double($1) } / Double(x.count))
+    }
 }
