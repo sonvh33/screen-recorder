@@ -12,6 +12,7 @@ public final class LameEncoder {
     public let channels: Int
 
     public init(sampleRate: Int32 = 48_000, channels: Int32 = 2, bitrateKbps: Int32 = 192) throws {
+        guard channels == 1 || channels == 2 else { throw LameError.initFailed }
         guard let gf = lame_init() else { throw LameError.initFailed }
         lame_set_in_samplerate(gf, sampleRate)
         lame_set_out_samplerate(gf, sampleRate)
@@ -37,7 +38,10 @@ public final class LameEncoder {
         let capacity = Int(1.25 * Double(frames)) + 7200
         var out = [UInt8](repeating: 0, count: capacity)
         let n = out.withUnsafeMutableBufferPointer { buf in
-            lame_encode_buffer_interleaved_ieee_float(gf, samples.baseAddress, Int32(frames), buf.baseAddress, Int32(capacity))
+            if channels == 1 {
+                return lame_encode_buffer_ieee_float(gf, samples.baseAddress, samples.baseAddress, Int32(frames), buf.baseAddress, Int32(capacity))
+            }
+            return lame_encode_buffer_interleaved_ieee_float(gf, samples.baseAddress, Int32(frames), buf.baseAddress, Int32(capacity))
         }
         guard n >= 0 else { throw LameError.encodeFailed(n) }
         return Data(out.prefix(Int(n)))
