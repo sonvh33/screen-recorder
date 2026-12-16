@@ -41,23 +41,33 @@ public enum PCMReader {
         // vài lần đọc song song (các mp3, I8) chiếm hết pool và AVAssetReader kẹt vĩnh viễn. Nên đọc trên luồng GCD.
         // `body` phải là @escaping thật: khối GCD còn giữ nó sau khi continuation resume, nên
         // withoutActuallyEscaping sẽ trap ở bản release (C1).
-        try await offCooperativePool {
-            var scratch: [Float] = []
-            var readAny = false
-            while let sb = output.copyNextSampleBuffer() {
-                guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
-                let bytes = CMBlockBufferGetDataLength(block)
-                let count = bytes / MemoryLayout<Float>.size
-                if scratch.count < count { scratch = [Float](repeating: 0, count: count) }
-                let st = scratch.withUnsafeMutableBytes { raw in
-                    CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: raw.baseAddress!)
+        // Task bị hủy (ví dụ một mp3 khác lỗi, Finalizer hủy cả nhóm) thì dừng đọc ngay, không chạy hết file.
+        let cancelled = CancelFlag()
+        try await withTaskCancellationHandler {
+            try await offCooperativePool {
+                var scratch: [Float] = []
+                var readAny = false
+                while let sb = output.copyNextSampleBuffer() {
+                    if cancelled.isSet {
+                        reader.cancelReading()
+                        throw CancellationError()
+                    }
+                    guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
+                    let bytes = CMBlockBufferGetDataLength(block)
+                    let count = bytes / MemoryLayout<Float>.size
+                    if scratch.count < count { scratch = [Float](repeating: 0, count: count) }
+                    let st = scratch.withUnsafeMutableBytes { raw in
+                        CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: raw.baseAddress!)
+                    }
+                    guard st == kCMBlockBufferNoErr else { throw MediaError.read(nil) }
+                    try scratch.withUnsafeBufferPointer { try body(UnsafeBufferPointer(rebasing: $0[0..<count])) }
+                    readAny = true
+                    if duration > 0 { progress(min(1, CMSampleBufferGetPresentationTimeStamp(sb).seconds / duration)) }
                 }
-                guard st == kCMBlockBufferNoErr else { throw MediaError.read(nil) }
-                try scratch.withUnsafeBufferPointer { try body(UnsafeBufferPointer(rebasing: $0[0..<count])) }
-                readAny = true
-                if duration > 0 { progress(min(1, CMSampleBufferGetPresentationTimeStamp(sb).seconds / duration)) }
+                if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
             }
-            if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
+        } onCancel: {
+            cancelled.set()
         }
         progress(1)
     }
@@ -68,6 +78,14 @@ func offCooperativePool<T>(_ work: @escaping () throws -> T) async throws -> T {
     try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
         DispatchQueue.global(qos: .userInitiated).async { cont.resume(with: Result { try work() }) }
     }
+}
+
+/// Cờ hủy đọc được từ luồng GCD.
+final class CancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
 }
 
 /// M1: báo tiến trình chỉ khi đổi từ 0,005 trở lên (luôn báo 0 và 1), để giao diện không bị gọi hàng nghìn lần.
