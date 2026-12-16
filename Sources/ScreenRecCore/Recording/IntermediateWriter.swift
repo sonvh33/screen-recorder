@@ -1,0 +1,193 @@
+import AVFoundation
+import CoreMedia
+
+public struct WriterConfig: Sendable {
+    public var url: URL
+    public var width: Int
+    public var height: Int
+    public var fps: Int
+    public var videoBitrate: Int
+    public var hasMic: Bool
+    public var fragmentSeconds: Double
+    public var realTime: Bool
+
+    public init(url: URL, width: Int, height: Int, fps: Int, videoBitrate: Int, hasMic: Bool,
+                fragmentSeconds: Double = 10, realTime: Bool = true) {
+        self.url = url
+        self.width = width
+        self.height = height
+        self.fps = fps
+        self.videoBitrate = videoBitrate
+        self.hasMic = hasMic
+        self.fragmentSeconds = fragmentSeconds
+        self.realTime = realTime
+    }
+}
+
+public enum WriterError: Error {
+    case cannotCreate(Error)
+    case cannotAddInput
+    case cannotStart(Error?)
+    case finishFailed(Error?)
+}
+
+/// Ghi file .mov phân mảnh trong lúc ghi (D7, NFR-05): video H.264, track 0 tiếng hệ thống, track 1 tiếng mic.
+/// Không thread-safe: mọi lời gọi phải từ cùng một hàng đợi nối tiếp.
+public final class IntermediateWriter {
+    public let config: WriterConfig
+    public private(set) var droppedBuffers = 0
+    public private(set) var lastVideoTime: Double?
+
+    private let writer: AVAssetWriter
+    private let video: AVAssetWriterInput
+    private let audioTracks: [MediaTrack]
+    private var audioInputs: [MediaTrack: AVAssetWriterInput] = [:]
+    private var normalizers: [MediaTrack: AudioNormalizer] = [:]
+    private var cursors: [MediaTrack: AudioCursor] = [:]
+    private var sessionEnd = CMTime.zero
+
+    public static func aacSettings(channels: Int = 2, bitrate: Int = 192_000) -> [String: Any] {
+        [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: channels, AVEncoderBitRateKey: bitrate]
+    }
+
+    public init(config: WriterConfig) throws {
+        self.config = config
+        do {
+            writer = try AVAssetWriter(outputURL: config.url, fileType: .mov)
+        } catch {
+            throw WriterError.cannotCreate(error)
+        }
+        writer.movieFragmentInterval = CMTime(seconds: config.fragmentSeconds, preferredTimescale: 600)
+        video = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: config.width,
+            AVVideoHeightKey: config.height,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: config.videoBitrate,
+                AVVideoExpectedSourceFrameRateKey: config.fps,
+                AVVideoMaxKeyFrameIntervalKey: config.fps * 2,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+            ] as [String: Any],
+        ])
+        video.expectsMediaDataInRealTime = config.realTime
+        guard writer.canAdd(video) else { throw WriterError.cannotAddInput }
+        writer.add(video)
+        audioTracks = config.hasMic ? [.system, .mic] : [.system]
+        for track in audioTracks {
+            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: Self.aacSettings())
+            input.expectsMediaDataInRealTime = config.realTime
+            guard writer.canAdd(input) else { throw WriterError.cannotAddInput }
+            writer.add(input)
+            audioInputs[track] = input
+            normalizers[track] = AudioNormalizer()
+            cursors[track] = AudioCursor(sampleRate: AudioNormalizer.sampleRate)
+        }
+    }
+
+    public func start() throws {
+        guard writer.startWriting() else { throw WriterError.cannotStart(writer.error) }
+        writer.startSession(atSourceTime: .zero)
+    }
+
+    @discardableResult
+    public func appendVideo(_ sb: CMSampleBuffer, at fileTime: Double, wait: Bool = false) -> Bool {
+        let pts = CMTime(seconds: fileTime, preferredTimescale: 600)
+        guard let copy = SampleRetimer.retime(sb, to: pts) else {
+            droppedBuffers += 1
+            return false
+        }
+        let ok = append(copy, to: video, wait: wait)
+        if ok {
+            lastVideoTime = fileTime
+            extendEnd(pts + CMTime(value: 1, timescale: CMTimeScale(config.fps)))
+        }
+        return ok
+    }
+
+    @discardableResult
+    public func appendAudio(_ sb: CMSampleBuffer, track: MediaTrack, at fileTime: Double, silence: Bool = false, wait: Bool = false) -> Bool {
+        guard let input = audioInputs[track], let normalizer = normalizers[track], var cursor = cursors[track] else { return false }
+        guard var samples = try? normalizer.normalize(sb), !samples.isEmpty else {
+            droppedBuffers += 1
+            return false
+        }
+        if silence { samples = [Float](repeating: 0, count: samples.count) }
+        let placement = cursor.place(fileTime: fileTime, frames: samples.count / 2)
+        cursors[track] = cursor
+        guard case let .place(start, gap) = placement else {
+            droppedBuffers += 1
+            return false
+        }
+        if let gap { appendSilence(gap, to: input, wait: wait) }
+        guard let buffer = try? AudioBufferFactory.make(format: .canonical, start: CMTime(value: start, timescale: 48_000), interleaved: samples)
+        else { return false }
+        return append(buffer, to: input, wait: wait)
+    }
+
+    /// Lấp im lặng cho mọi track tiếng tới `time` nếu track tụt sau quá `behind` giây.
+    /// Gọi sau mỗi khung hình (behind 0,5, time = video - 0,5) để AVAssetWriter không nghẽn khi một track ngừng gửi dữ liệu.
+    public func fillAudio(to time: Double, ifBehindBy behind: Double, wait: Bool = false) {
+        for track in audioTracks {
+            guard let input = audioInputs[track], var cursor = cursors[track] else { continue }
+            if let gap = cursor.fill(to: time, ifBehindBy: behind) { appendSilence(gap, to: input, wait: wait) }
+            cursors[track] = cursor
+        }
+    }
+
+    public func finish() async throws {
+        guard writer.status == .writing else { throw WriterError.finishFailed(writer.error) }
+        // BR-11: track tiếng luôn dài bằng video, kể cả khi máy im lặng suốt buổi.
+        if let v = lastVideoTime { fillAudio(to: v + 1 / Double(config.fps), ifBehindBy: 0, wait: true) }
+        video.markAsFinished()
+        audioInputs.values.forEach { $0.markAsFinished() }
+        writer.endSession(atSourceTime: sessionEnd)
+        await writer.finishWriting()
+        guard writer.status == .completed else { throw WriterError.finishFailed(writer.error) }
+    }
+
+    private func appendSilence(_ frames: Range<Int64>, to input: AVAssetWriterInput, wait: Bool) {
+        try? AudioBufferFactory.forEachSilenceChunk(format: .canonical, frames: frames) { chunk in
+            _ = append(chunk, to: input, wait: wait)
+        }
+    }
+
+    private func append(_ sb: CMSampleBuffer, to input: AVAssetWriterInput, wait: Bool) -> Bool {
+        if wait {
+            let deadline = Date().addingTimeInterval(5)
+            while !input.isReadyForMoreMediaData && writer.status == .writing && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.002)
+            }
+        }
+        guard writer.status == .writing, input.isReadyForMoreMediaData, input.append(sb) else {
+            droppedBuffers += 1
+            return false
+        }
+        return true
+    }
+
+    private func extendEnd(_ t: CMTime) {
+        if t > sessionEnd { sessionEnd = t }
+    }
+}
+
+enum SampleRetimer {
+    /// Bản sao của buffer với PTS mới, giữ nguyên dữ liệu và attachment.
+    static func retime(_ sb: CMSampleBuffer, to pts: CMTime) -> CMSampleBuffer? {
+        var count: CMItemCount = 0
+        guard CMSampleBufferGetSampleTimingInfoArray(sb, entryCount: 0, arrayToFill: nil, entriesNeededOut: &count) == noErr, count > 0
+        else { return nil }
+        var infos = [CMSampleTimingInfo](repeating: CMSampleTimingInfo(), count: count)
+        guard CMSampleBufferGetSampleTimingInfoArray(sb, entryCount: count, arrayToFill: &infos, entriesNeededOut: &count) == noErr
+        else { return nil }
+        let delta = CMTimeSubtract(pts, infos[0].presentationTimeStamp)
+        for i in infos.indices {
+            infos[i].presentationTimeStamp = CMTimeAdd(infos[i].presentationTimeStamp, delta)
+            if infos[i].decodeTimeStamp.isValid { infos[i].decodeTimeStamp = CMTimeAdd(infos[i].decodeTimeStamp, delta) }
+        }
+        var out: CMSampleBuffer?
+        guard CMSampleBufferCreateCopyWithNewTiming(allocator: kCFAllocatorDefault, sampleBuffer: sb, sampleTimingEntryCount: count,
+                                                    sampleTimingArray: &infos, sampleBufferOut: &out) == noErr
+        else { return nil }
+        return out
+    }
+}
