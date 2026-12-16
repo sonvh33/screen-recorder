@@ -15,6 +15,9 @@ struct IntermediateWriterTests {
         #expect(audio.count == 2)
         let duration = try await asset.load(.duration).seconds
         #expect(abs(duration - 3.0) < 0.1)
+        let videoTrack = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let videoDuration = try await videoTrack.load(.timeRange).duration.seconds
+        #expect(abs(videoDuration - 3.0) < 0.1)
     }
 
     @Test func withoutMicHasOneAudioTrack() async throws {
@@ -66,18 +69,33 @@ struct IntermediateWriterTests {
             try await Task.sleep(for: .milliseconds(33))
         }
         try await writer.finish()
-        print("REALTIME droppedBuffers", writer.droppedBuffers)
         #expect(writer.droppedBuffers == 0)
         let asset = AVURLAsset(url: url)
         let audio = try await asset.loadTracks(withMediaType: .audio)
         #expect(audio.count == 2)
         for track in audio {
             let d = try await track.load(.timeRange).duration.seconds
-            print("REALTIME audio duration", d)
-            #expect(d > 2.9)
+                #expect(d > 2.9)
         }
         let total = try await asset.load(.duration).seconds
-        print("REALTIME asset duration", total)
         #expect(total > 2.9)
+    }
+
+    @Test func regressedVideoTimeIsDropped() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try IntermediateWriter(config: WriterConfig(url: url, width: 320, height: 240, fps: 30, videoBitrate: 500_000,
+                                                                 hasMic: false, realTime: false))
+        try writer.start()
+        func frame(_ i: Int) -> CMSampleBuffer { Synthetic.videoFrame(pts: CMTime(value: CMTimeValue(i), timescale: 30)) }
+        #expect(writer.appendVideo(frame(0), at: 0, wait: true))
+        #expect(writer.appendVideo(frame(1), at: 1.0 / 30, wait: true))
+        #expect(!writer.appendVideo(frame(2), at: 1.0 / 30, wait: true))
+        #expect(!writer.appendVideo(frame(3), at: 0, wait: true))
+        #expect(writer.appendVideo(frame(4), at: 2.0 / 30, wait: true))
+        #expect(writer.droppedBuffers == 2)
+        #expect(writer.failure == nil)
+        try await writer.finish()
+        #expect(writer.failure == nil)
     }
 }

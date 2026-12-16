@@ -36,39 +36,32 @@ enum Synthetic {
     /// `snapshot`: chép file ra chỗ khác giữa chừng, giả lập app bị tắt đột ngột.
     static func writeIntermediate(to url: URL, seconds: Double, hasMic: Bool = true, micMuted: Range<Double>? = nil,
                                   systemUntil: Double? = nil, snapshot: (at: Double, url: URL)? = nil) async throws {
+        // Đường ghi thật của RecordingSession: thời gian thực, wait: true để không bao giờ rơi buffer, bộ lấp im lặng như bản chạy thật.
         let writer = try IntermediateWriter(config: WriterConfig(url: url, width: 320, height: 240, fps: 30, videoBitrate: 500_000,
-                                                                 hasMic: hasMic, fragmentSeconds: 1, realTime: false))
+                                                                 hasMic: hasMic, fragmentSeconds: 1, realTime: true))
         try writer.start()
         let chunk = 1_600 // 48000 / 30
-        let total = Int(seconds * 30)
-        // Ghi không theo thời gian thực: AVAssetWriter chỉ nhận thêm video khi tiếng đã đi trước video hơn nửa giây
-        // (đo được: lead 15 khung vẫn nghẽn, 30 khung thì chạy). Đẩy tiếng sớm 1 giây, nhưng không bao giờ quá `seconds`.
-        let lead = 30
-        func appendAudio(_ j: Int) {
-            guard j < total else { return }
-            let t = Double(j) / 30
+        for i in 0..<Int(seconds * 30) {
+            let t = Double(i) / 30
+            writer.appendVideo(videoFrame(pts: CMTime(value: CMTimeValue(i), timescale: 30), shade: UInt8(i % 255)), at: t, wait: true)
+            writer.fillAudio(to: t - 0.5, ifBehindBy: 0.5, wait: true)
             if systemUntil.map({ t < $0 }) ?? true {
-                writer.appendAudio(sine(440, startFrame: j * chunk, frames: chunk), track: .system, at: t, wait: true)
+                writer.appendAudio(sine(440, startFrame: i * chunk, frames: chunk), track: .system, at: t, wait: true)
             }
             if hasMic {
-                writer.appendAudio(sine(880, startFrame: j * chunk, frames: chunk), track: .mic, at: t,
+                writer.appendAudio(sine(880, startFrame: i * chunk, frames: chunk), track: .mic, at: t,
                                    silence: micMuted?.contains(t) ?? false, wait: true)
             }
-        }
-        for j in 0..<lead { appendAudio(j) }
-        for i in 0..<total {
-            let t = Double(i) / 30
-            appendAudio(i + lead)
-            writer.appendVideo(videoFrame(pts: CMTime(value: CMTimeValue(i), timescale: 30), shade: UInt8(i % 255)), at: t,
-                              wait: i + lead < total) // đoạn cuối tiếng không còn đi trước nên video sẽ nghẽn: không chờ, chấp nhận rơi
-            writer.fillAudio(to: min(t + Double(lead) / 30, seconds), ifBehindBy: 0, wait: true)
             if let s = snapshot, i == Int(s.at * 30) {
                 try await Task.sleep(for: .milliseconds(800))
                 try FileManager.default.copyItem(at: url, to: s.url)
             }
         }
         try await writer.finish()
+        if writer.droppedBuffers > 0 { throw SyntheticError.droppedBuffers(writer.droppedBuffers) }
     }
+
+    enum SyntheticError: Error { case droppedBuffers(Int) }
 
     static func tempURL(_ ext: String) -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("screenrec-\(UUID().uuidString).\(ext)")

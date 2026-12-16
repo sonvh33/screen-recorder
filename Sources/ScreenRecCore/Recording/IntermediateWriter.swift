@@ -45,6 +45,10 @@ public final class IntermediateWriter {
     private var normalizers: [MediaTrack: AudioNormalizer] = [:]
     private var cursors: [MediaTrack: AudioCursor] = [:]
     private var sessionEnd = CMTime.zero
+    private var lastVideoPTS: CMTime?
+
+    /// Khác nil khi AVAssetWriter đã hỏng giữa chừng (ổ đĩa đầy, mất thư mục...). RecordingSession dùng để phát hiện writer chết.
+    public var failure: Error? { writer.status == .failed ? (writer.error ?? WriterError.finishFailed(nil)) : nil }
 
     public static func aacSettings(channels: Int = 2, bitrate: Int = 192_000) -> [String: Any] {
         [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: channels, AVEncoderBitRateKey: bitrate]
@@ -92,12 +96,18 @@ public final class IntermediateWriter {
     @discardableResult
     public func appendVideo(_ sb: CMSampleBuffer, at fileTime: Double, wait: Bool = false) -> Bool {
         let pts = CMTime(seconds: fileTime, preferredTimescale: 600)
+        // PTS lặp hoặc lùi làm writer hỏng hẳn, nên bỏ khung đó.
+        if let last = lastVideoPTS, pts <= last {
+            droppedBuffers += 1
+            return false
+        }
         guard let copy = SampleRetimer.retime(sb, to: pts) else {
             droppedBuffers += 1
             return false
         }
         let ok = append(copy, to: video, wait: wait)
         if ok {
+            lastVideoPTS = pts
             lastVideoTime = fileTime
             extendEnd(pts + CMTime(value: 1, timescale: CMTimeScale(config.fps)))
         }
@@ -112,16 +122,21 @@ public final class IntermediateWriter {
             return false
         }
         if silence { samples = [Float](repeating: 0, count: samples.count) }
+        // Con trỏ chỉ được ghi lại khi buffer đã vào writer, để lần sau đặt tiếp liền mạch.
         let placement = cursor.place(fileTime: fileTime, frames: samples.count / 2)
-        cursors[track] = cursor
         guard case let .place(start, gap) = placement else {
             droppedBuffers += 1
             return false
         }
-        if let gap { appendSilence(gap, to: input, wait: wait) }
         guard let buffer = try? AudioBufferFactory.make(format: .canonical, start: CMTime(value: start, timescale: 48_000), interleaved: samples)
-        else { return false }
-        return append(buffer, to: input, wait: wait)
+        else {
+            droppedBuffers += 1
+            return false
+        }
+        if let gap { appendSilence(gap, to: input, wait: wait) }
+        guard append(buffer, to: input, wait: wait) else { return false }
+        cursors[track] = cursor
+        return true
     }
 
     /// Lấp im lặng cho mọi track tiếng tới `time` nếu track tụt sau quá `behind` giây.
@@ -146,8 +161,12 @@ public final class IntermediateWriter {
     }
 
     private func appendSilence(_ frames: Range<Int64>, to input: AVAssetWriterInput, wait: Bool) {
-        try? AudioBufferFactory.forEachSilenceChunk(format: .canonical, frames: frames) { chunk in
-            _ = append(chunk, to: input, wait: wait)
+        do {
+            try AudioBufferFactory.forEachSilenceChunk(format: .canonical, frames: frames) { chunk in
+                _ = append(chunk, to: input, wait: wait)
+            }
+        } catch {
+            droppedBuffers += 1
         }
     }
 
