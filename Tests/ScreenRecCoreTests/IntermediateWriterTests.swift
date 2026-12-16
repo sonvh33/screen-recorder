@@ -81,6 +81,34 @@ struct IntermediateWriterTests {
         #expect(total > 2.9)
     }
 
+    /// M5: finish lấp tiếng tới hết phiên (max của video và các track tiếng), không chỉ tới khung hình cuối.
+    @Test func finishFillsAudioToSessionEnd() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try IntermediateWriter(config: WriterConfig(url: url, width: 320, height: 240, fps: 30, videoBitrate: 500_000,
+                                                                 hasMic: true, fragmentSeconds: 1, realTime: true))
+        try writer.start()
+        let chunk = 1_600
+        for i in 0..<90 {
+            let t = Double(i) / 30
+            if t < 1.0 {
+                writer.appendVideo(Synthetic.videoFrame(pts: CMTime(value: CMTimeValue(i), timescale: 30), shade: UInt8(i)), at: t)
+                writer.fillAudio(to: t - 0.5, ifBehindBy: 0.5)
+            }
+            writer.appendAudio(Synthetic.sine(440, startFrame: i * chunk, frames: chunk), track: .system, at: t)
+            if t < 1.5 { writer.appendAudio(Synthetic.sine(880, startFrame: i * chunk, frames: chunk), track: .mic, at: t) }
+            try await Task.sleep(for: .milliseconds(33))
+        }
+        try await writer.finish()
+        #expect(writer.droppedBuffers == 0)
+        let audio = try await AVURLAsset(url: url).loadTracks(withMediaType: .audio)
+        #expect(audio.count == 2)
+        for track in audio {
+            let d = try await track.load(.timeRange).duration.seconds
+            #expect(d > 2.95, "audio track only \(d) s")
+        }
+    }
+
     /// I4: buffer chạy trước quá 30 ms bị cắt phần dư ở đầu, phần còn lại vẫn vào file.
     @Test func audioRunningAheadIsTrimmedNotDropped() async throws {
         let url = Synthetic.tempURL("mov")

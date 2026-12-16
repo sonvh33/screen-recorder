@@ -162,8 +162,11 @@ public final class IntermediateWriter {
 
     public func finish() async throws {
         guard writer.status == .writing else { throw WriterError.finishFailed(writer.error) }
-        // BR-11: track tiếng luôn dài bằng video, kể cả khi máy im lặng suốt buổi.
-        if let v = lastVideoTime { fillAudio(to: v + 1 / Double(config.fps), ifBehindBy: 0, wait: true) }
+        // BR-11: mọi track tiếng dài tới hết phiên (khung hình cuối hoặc track tiếng dài nhất), kể cả khi máy im lặng suốt buổi (M5).
+        let videoEnd = lastVideoTime.map { $0 + 1 / Double(config.fps) } ?? 0
+        let audioEnd = cursors.values.map { Double($0.nextFrame) / AudioNormalizer.sampleRate }.max() ?? 0
+        let end = max(videoEnd, audioEnd)
+        if end > 0 { fillAudio(to: end, ifBehindBy: 0, wait: true) }
         video.markAsFinished()
         audioInputs.values.forEach { $0.markAsFinished() }
         writer.endSession(atSourceTime: sessionEnd)
