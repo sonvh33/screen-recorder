@@ -171,20 +171,9 @@ import Testing
     }
 }
 
-@MainActor final class SuspendingDialogs: DialogPresenting {
-    var asked: [DialogKind] = []
-    var continuations: [CheckedContinuation<DialogChoice, Never>] = []
-    func ask(_ kind: DialogKind) async -> DialogChoice {
-        asked.append(kind)
-        return await withCheckedContinuation { continuations.append($0) }
-    }
-}
-
-struct Boom: Error {}
-
 @MainActor
 @Suite struct AppModelStartGuardTests {
-    @Test func secondStartDuringDialogIsIgnored() async throws {
+    @Test func secondStartDuringDialogIsIgnored() async {
         let h = makeHarness(freeBytes: 1_600_000_000)
         let dialogs = SuspendingDialogs()
         var env = h.model.env
@@ -192,12 +181,18 @@ struct Boom: Error {}
         let model = AppModel(env: env)
         await model.launch()
         let t1 = Task { await model.startTapped() }
-        while dialogs.continuations.isEmpty { await Task.yield() }
+        var spins = 0
+        while dialogs.continuations.isEmpty, spins < 200 {
+            await Task.yield()
+            spins += 1
+        }
+        if dialogs.continuations.isEmpty { Issue.record("first dialog never appeared") }
         let t2 = Task { await model.startTapped() }
-        await t2.value
+        for _ in 0..<20 { await Task.yield() }
         #expect(dialogs.asked.count == 1)
-        dialogs.continuations.removeFirst().resume(returning: .secondary)
+        while !dialogs.continuations.isEmpty { dialogs.continuations.removeFirst().resume(returning: .secondary) }
         await t1.value
+        await t2.value
         #expect(h.sessions.value.count == 1)
         #expect(model.phase == .recording)
     }
@@ -208,7 +203,7 @@ struct Boom: Error {}
         h.nextStartError.value = Boom()
         await h.model.startTapped()
         #expect(h.model.phase == .ready)
-        #expect(h.model.notice == Msg.startFailed)
+        #expect(h.model.notice == "Không bắt đầu ghi được. Thử lại hoặc mở lại ScreenRec.")
         let tmp = h.folder.appendingPathComponent(".screenrec-tmp")
         #expect(!FileManager.default.fileExists(atPath: tmp.path))
     }

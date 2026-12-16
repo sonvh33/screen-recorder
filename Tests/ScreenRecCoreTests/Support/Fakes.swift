@@ -165,3 +165,14 @@ func makeHarness(setUp: Bool = true, screen: Bool = true, mic: MicPermission = .
                    disk: disk, dialogs: dialogs, finalizer: finalizer, folder: folder, now: now, sessions: sessions,
                    folderWritable: writable, opened: opened, nextStartError: nextStartError)
 }
+
+@MainActor final class SuspendingDialogs: DialogPresenting {
+    var asked: [DialogKind] = []
+    var continuations: [CheckedContinuation<DialogChoice, Never>] = []
+    func ask(_ kind: DialogKind) async -> DialogChoice {
+        asked.append(kind)
+        return await withCheckedContinuation { continuations.append($0) }
+    }
+}
+
+struct Boom: Error {}
