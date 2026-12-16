@@ -17,12 +17,14 @@ public struct AppEnvironment {
     public var now: () -> Date
     public var openURL: (URL) -> Void
     public var reveal: ([URL]) -> Void
+    public var activity: ActivityProviding
 
     public init(settings: Settings, permissions: PermissionsProviding, sources: SourceCatalogProviding,
                 mics: MicCatalogProviding, disk: DiskSpaceProviding, dialogs: DialogPresenting, finalizer: Finalizing,
                 makeSession: @escaping (URL) -> RecordingSessionProtocol, probeDuration: @escaping (URL) async -> Double?,
                 folderCheck: @escaping (URL) -> Bool, now: @escaping () -> Date,
-                openURL: @escaping (URL) -> Void, reveal: @escaping ([URL]) -> Void) {
+                openURL: @escaping (URL) -> Void, reveal: @escaping ([URL]) -> Void,
+                activity: ActivityProviding = SystemActivity()) {
         self.settings = settings
         self.permissions = permissions
         self.sources = sources
@@ -36,6 +38,7 @@ public struct AppEnvironment {
         self.now = now
         self.openURL = openURL
         self.reveal = reveal
+        self.activity = activity
     }
 
     public static func live(dialogs: DialogPresenting) -> AppEnvironment {

@@ -30,7 +30,7 @@ public final class AppModel {
     let env: AppEnvironment
     var settings: Settings { env.settings }
 
-    public internal(set) var phase: Phase = .launching
+    public internal(set) var phase: Phase = .launching { didSet { updateActivity() } }
 
     // Lựa chọn, nhớ cho lần sau (FR-15)
     public var sourceKind: SourceKind { didSet { settings.sourceKind = sourceKind; windowError = nil } }
@@ -80,6 +80,9 @@ public final class AppModel {
     @ObservationIgnored var windowMissCount = 0
     @ObservationIgnored var monitorInterval: Duration = .seconds(2)
     @ObservationIgnored var diskCheckEvery = 5
+    @ObservationIgnored var activityToken: NSObjectProtocol?
+
+    static let activityReason = "ScreenRec đang ghi"
 
     public init(env: AppEnvironment) {
         self.env = env
@@ -129,6 +132,22 @@ public final class AppModel {
     }
 
     public func elapsed(at date: Date) -> TimeInterval { clock.elapsed(at: date) }
+
+    // MARK: Giữ app thức (I1)
+
+    /// Từ lúc vào Đang bắt đầu tới lúc rời Đang tạo file, macOS không được cho app ngủ (App Nap) hay máy tự ngủ.
+    /// Gắn vào `phase` nên mọi lối ra (Sẵn sàng, Đã lưu, lỗi) đều nhả đúng một lần.
+    func updateActivity() {
+        switch phase {
+        case .starting, .recording, .paused, .finalizing:
+            if activityToken == nil { activityToken = env.activity.begin(reason: Self.activityReason) }
+        default:
+            if let token = activityToken {
+                env.activity.end(token)
+                activityToken = nil
+            }
+        }
+    }
 
     // MARK: Khởi động và cài đặt lần đầu
 

@@ -104,6 +104,21 @@ final class FakeSession: RecordingSessionProtocol {
     }
 }
 
+final class FakeActivity: ActivityProviding {
+    var begins = 0
+    var ends = 0
+    var reasons: [String] = []
+    var active: Bool { begins > ends }
+
+    func begin(reason: String) -> NSObjectProtocol {
+        begins += 1
+        reasons.append(reason)
+        return NSObject()
+    }
+
+    func end(_ token: NSObjectProtocol) { ends += 1 }
+}
+
 final class Box<T> {
     var value: T
     init(_ value: T) { self.value = value }
@@ -125,6 +140,7 @@ struct Harness {
     let folderWritable: Box<Bool>
     let opened: Box<[URL]>
     let nextStartError: Box<Error?>
+    let activity: FakeActivity
 
     var session: FakeSession? { sessions.value.last }
     func advance(_ seconds: TimeInterval) { now.value = now.value.addingTimeInterval(seconds) }
@@ -154,6 +170,7 @@ func makeHarness(setUp: Bool = true, screen: Bool = true, mic: MicPermission = .
     let writable = Box(true)
     let opened = Box<[URL]>([])
     let nextStartError = Box<Error?>(nil)
+    let activity = FakeActivity()
     let env = AppEnvironment(
         settings: settings, permissions: permissions, sources: sources, mics: mics, disk: disk, dialogs: dialogs,
         finalizer: finalizer,
@@ -168,10 +185,11 @@ func makeHarness(setUp: Bool = true, screen: Bool = true, mic: MicPermission = .
         folderCheck: { _ in writable.value },
         now: { now.value },
         openURL: { opened.value.append($0) },
-        reveal: { opened.value.append(contentsOf: $0) })
+        reveal: { opened.value.append(contentsOf: $0) },
+        activity: activity)
     return Harness(model: AppModel(env: env), settings: settings, permissions: permissions, sources: sources, mics: mics,
                    disk: disk, dialogs: dialogs, finalizer: finalizer, folder: folder, now: now, sessions: sessions,
-                   folderWritable: writable, opened: opened, nextStartError: nextStartError)
+                   folderWritable: writable, opened: opened, nextStartError: nextStartError, activity: activity)
 }
 
 @MainActor final class SuspendingDialogs: DialogPresenting {
