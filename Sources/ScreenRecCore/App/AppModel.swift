@@ -77,6 +77,7 @@ public final class AppModel {
     @ObservationIgnored var readyTask: Task<Void, Never>?
     @ObservationIgnored var toastTask: Task<Void, Never>?
     @ObservationIgnored var startInFlight = false
+    @ObservationIgnored var windowMissCount = 0
 
     public init(env: AppEnvironment) {
         self.env = env
@@ -122,6 +123,7 @@ public final class AppModel {
 
     public func launch() async {
         refreshPermissions()
+        env.mics.onChange = { [weak self] in self?.micsChanged() }
         guard settings.isSetUp else {
             phase = .setup
             return
@@ -130,6 +132,7 @@ public final class AppModel {
         await refreshSources()
         refreshDisk()
         startReadyTimer()
+        await checkRecovery()
     }
 
     public func refreshPermissions() {
@@ -302,6 +305,9 @@ public final class AppModel {
             let p = try store.create(info)
             created = p
             let s = env.makeSession(p.movieURL)
+            s.onStop = { [weak self] reason in
+                Task { @MainActor in await self?.handleCaptureStop(reason) }
+            }
             try await s.start(CaptureRequest(target: target, quality: quality, showsCursor: showsCursor, micDeviceID: mic?.id))
             session = s
             pending = p
@@ -313,7 +319,10 @@ public final class AppModel {
             micLost = false
             recordingInfo = Msg.recordingInfo(source: sourceName, quality: quality, mp3: exportMp3)
             clock.start(at: env.now())
+            windowMissCount = 0
+            readyTask?.cancel()
             phase = .recording
+            startMonitors()
         } catch {
             if let created { try? store.remove(created) }
             if target.isWindow, (error as? CaptureError) == .sourceNotFound {
