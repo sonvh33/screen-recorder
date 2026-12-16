@@ -170,3 +170,46 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: tmp.path))
     }
 }
+
+@MainActor final class SuspendingDialogs: DialogPresenting {
+    var asked: [DialogKind] = []
+    var continuations: [CheckedContinuation<DialogChoice, Never>] = []
+    func ask(_ kind: DialogKind) async -> DialogChoice {
+        asked.append(kind)
+        return await withCheckedContinuation { continuations.append($0) }
+    }
+}
+
+struct Boom: Error {}
+
+@MainActor
+@Suite struct AppModelStartGuardTests {
+    @Test func secondStartDuringDialogIsIgnored() async throws {
+        let h = makeHarness(freeBytes: 1_600_000_000)
+        let dialogs = SuspendingDialogs()
+        var env = h.model.env
+        env.dialogs = dialogs
+        let model = AppModel(env: env)
+        await model.launch()
+        let t1 = Task { await model.startTapped() }
+        while dialogs.continuations.isEmpty { await Task.yield() }
+        let t2 = Task { await model.startTapped() }
+        await t2.value
+        #expect(dialogs.asked.count == 1)
+        dialogs.continuations.removeFirst().resume(returning: .secondary)
+        await t1.value
+        #expect(h.sessions.value.count == 1)
+        #expect(model.phase == .recording)
+    }
+
+    @Test func genericStartFailureShowsNotice() async {
+        let h = makeHarness()
+        await h.model.launch()
+        h.nextStartError.value = Boom()
+        await h.model.startTapped()
+        #expect(h.model.phase == .ready)
+        #expect(h.model.notice == Msg.startFailed)
+        let tmp = h.folder.appendingPathComponent(".screenrec-tmp")
+        #expect(!FileManager.default.fileExists(atPath: tmp.path))
+    }
+}

@@ -76,6 +76,7 @@ public final class AppModel {
     @ObservationIgnored var monitorTask: Task<Void, Never>?
     @ObservationIgnored var readyTask: Task<Void, Never>?
     @ObservationIgnored var toastTask: Task<Void, Never>?
+    @ObservationIgnored var startInFlight = false
 
     public init(env: AppEnvironment) {
         self.env = env
@@ -237,7 +238,9 @@ public final class AppModel {
     // MARK: Bắt đầu ghi (BR-04)
 
     public func startTapped() async {
-        guard phase == .ready else { return }
+        guard phase == .ready, !startInFlight else { return }
+        startInFlight = true
+        defer { startInFlight = false }
         windowError = nil
         folderError = nil
         notice = nil
@@ -288,6 +291,7 @@ public final class AppModel {
             target = .window(w.id)
             sourceName = w.label
         }
+        if mics.isEmpty { refreshMics() }
         let mic = (micEnabled && micPermission == .granted) ? MicSelection.resolve(selected: selectedMicID, available: mics) : nil
         let started = env.now()
         let info = SessionInfo(startedAt: started, sourceName: sourceName, quality: quality, hasMic: mic != nil,
