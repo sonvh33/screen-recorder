@@ -9,14 +9,19 @@ public enum Quality: String, Codable, CaseIterable, Sendable {
     /// Dung lượng trung bình mỗi giờ, dùng cho dòng ước tính ở badge 19 (NFR-04).
     public var bytesPerHour: Double { self == .standard ? 1.2e9 : 4.0e9 }
 
-    /// Bộ mã hóa H.264 phần cứng không nhận khung rộng hơn 4096.
-    public static let maxH264Width = 4096
+    /// Mức Nét: cạnh dài tối đa 3840 (M3). Bộ mã hóa H.264 phần cứng không nhận khung lớn hơn (màn 5K, 6K, kể cả dựng dọc).
+    public static let maxHighLongSide = 3840
+    /// Mức Tiêu chuẩn: rộng tối đa 1920.
+    public static let maxStandardWidth = 1920
 
     public func outputSize(sourceWidth: Int, sourceHeight: Int) -> (width: Int, height: Int) {
-        let limit = self == .standard ? 1920 : Quality.maxH264Width
-        guard sourceWidth > limit else { return (Self.even(sourceWidth), Self.even(sourceHeight)) }
-        let height = Double(sourceHeight) * Double(limit) / Double(sourceWidth)
-        return (limit, Self.even(Int(height.rounded())))
+        let scale: Double
+        switch self {
+        case .standard: scale = Double(Self.maxStandardWidth) / Double(max(1, sourceWidth))
+        case .high: scale = Double(Self.maxHighLongSide) / Double(max(1, sourceWidth, sourceHeight))
+        }
+        guard scale < 1 else { return (Self.even(sourceWidth), Self.even(sourceHeight)) }
+        return (Self.even(Int((Double(sourceWidth) * scale).rounded())), Self.even(Int((Double(sourceHeight) * scale).rounded())))
     }
 
     public func videoBitrate(width: Int, height: Int) -> Int {

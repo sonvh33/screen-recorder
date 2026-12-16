@@ -15,11 +15,18 @@ import Testing
         #expect(size.height == 800)
     }
 
-    @Test func highKeepsNativeSizeUpTo4096() {
+    /// M3: cạnh dài tối đa 3840, giữ tỉ lệ, cạnh chẵn.
+    @Test func highKeepsNativeSizeUpToLongSide3840() {
         let retina = Quality.high.outputSize(sourceWidth: 3024, sourceHeight: 1964)
         #expect(retina.width == 3024 && retina.height == 1964)
         let fiveK = Quality.high.outputSize(sourceWidth: 5120, sourceHeight: 2880)
-        #expect(fiveK.width == 4096 && fiveK.height == 2304)
+        #expect(fiveK.width == 3840 && fiveK.height == 2160)
+        let portrait = Quality.high.outputSize(sourceWidth: 2880, sourceHeight: 5120)
+        #expect(portrait.width == 2160 && portrait.height == 3840)
+        let sixK = Quality.high.outputSize(sourceWidth: 6016, sourceHeight: 3384)
+        #expect(sixK.width == 3840 && sixK.height == 2160)
+        let odd = Quality.high.outputSize(sourceWidth: 4001, sourceHeight: 3001)
+        #expect(odd.width == 3840 && odd.height % 2 == 0 && abs(odd.height - 2880) <= 2)
     }
 
     @Test func oddSizesBecomeEven() {
