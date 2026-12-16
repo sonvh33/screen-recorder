@@ -34,6 +34,8 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
     // mà AVAssetWriter thiếu video thì không xả mảnh nào, tiếng dồn trong bộ nhớ và file trung gian không đọc được.
     private var lastVideo: CMSampleBuffer?
     private var lastVideoHost: Double?
+    /// Host time của khung thật (từ ScreenCaptureKit) cuối cùng đã ghi, không tính khung giữ nhịp.
+    private var lastRealVideoHost: Double?
     private var keepAlive: DispatchSourceTimer?
     /// Không có khung mới quá ngần này giây (theo đồng hồ host) thì ghi lại khung cuối.
     static let keepAliveAfter = 1.0
@@ -65,6 +67,7 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
             stopped = false
             lastVideo = nil
             lastVideoHost = nil
+            lastRealVideoHost = nil
             startKeepAlive()
         }
         do {
@@ -124,10 +127,32 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
     public func captureDidOutputVideo(_ sb: CMSampleBuffer) {
         guard let writer else { return }
         let host = CMSampleBufferGetPresentationTimeStamp(sb).seconds
-        guard case let .write(t, _) = mapper.map(.video, hostTime: host) else { return }
+        if case let .write(t, _) = mapper.map(.video, hostTime: host) {
+            lastVideo = sb
+            lastVideoHost = host
+            lastRealVideoHost = host
+            writeVideo(sb, at: t, to: writer)
+            return
+        }
+        retimeFrameOverlappingKeepAlive(sb, host: host, writer: writer)
+    }
+
+    /// N1: khung giữ nhịp được đóng dấu "bây giờ". Khung thật chụp ngay trước nhịp đó nhưng tới sau thì bị
+    /// mapper bỏ vì thời gian lùi, và khung kết thúc một đoạn màn hình tĩnh bị mất. Khung như vậy mới hơn khung
+    /// thật cuối cùng, nên ghi nó ở thời điểm hiện tại; nếu đồng hồ chưa nhích thì để nhịp kế tiếp ghi lại.
+    private func retimeFrameOverlappingKeepAlive(_ sb: CMSampleBuffer, host: Double, writer: IntermediateWriter) {
+        guard host.isFinite, let stamped = lastVideoHost, host <= stamped,
+              lastRealVideoHost.map({ host > $0 }) ?? false,
+              !mapper.isPaused, !mapper.isInsidePause(host) else { return }
         lastVideo = sb
-        lastVideoHost = host
-        writeVideo(sb, at: t, to: writer)
+        lastRealVideoHost = host
+        let now = hostClock()
+        if now > stamped, case let .write(t, _) = mapper.map(.video, hostTime: now) {
+            lastVideoHost = now
+            writeVideo(sb, at: t, to: writer)
+        } else {
+            lastVideoHost = stamped - Self.keepAliveAfter
+        }
     }
 
     private func writeVideo(_ sb: CMSampleBuffer, at t: Double, to writer: IntermediateWriter) {
@@ -151,6 +176,7 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
         keepAlive?.cancel()
         keepAlive = nil
         lastVideo = nil
+        lastRealVideoHost = nil
     }
 
     /// Ghi lại khung cuối (đổi thời gian) nếu đã quá `keepAliveAfter` giây không có khung mới. Lúc tạm dừng thì mapper bỏ qua.

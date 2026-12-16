@@ -60,7 +60,7 @@ public final class TimelineMapper {
         return .write(fileTime: t, silence: track == .mic && isMicMuted)
     }
 
-    private func isInsidePause(_ host: Double) -> Bool {
+    func isInsidePause(_ host: Double) -> Bool {
         if let s = openPause, host >= s { return true }
         return closedPauses.contains { host >= $0.start && host < $0.end }
     }
