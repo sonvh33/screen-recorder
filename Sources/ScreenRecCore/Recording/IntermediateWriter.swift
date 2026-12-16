@@ -149,6 +149,12 @@ public final class IntermediateWriter {
         }
     }
 
+    /// Hủy ghi và xóa file đầu ra (start() của engine lỗi). Gọi một lần, không gọi sau finish().
+    public func cancel() {
+        guard writer.status == .writing || writer.status == .unknown else { return }
+        writer.cancelWriting()
+    }
+
     public func finish() async throws {
         guard writer.status == .writing else { throw WriterError.finishFailed(writer.error) }
         // BR-11: track tiếng luôn dài bằng video, kể cả khi máy im lặng suốt buổi.

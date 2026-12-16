@@ -63,6 +63,7 @@ public final class ScreenCaptureEngine: NSObject, CaptureEngine, SCStreamOutput,
     private var configuration: SCStreamConfiguration?
     private var stream: SCStream?
     private var hasMic = false
+    private var stopRequested = false
 
     public override init() { super.init() }
 
@@ -97,6 +98,7 @@ public final class ScreenCaptureEngine: NSObject, CaptureEngine, SCStreamOutput,
             cfg.captureMicrophone = true
             cfg.microphoneCaptureDeviceID = mic
         }
+        stopRequested = false
         self.filter = filter
         self.configuration = cfg
         hasMic = request.micDeviceID != nil
@@ -110,10 +112,16 @@ public final class ScreenCaptureEngine: NSObject, CaptureEngine, SCStreamOutput,
         try s.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
         if hasMic { try s.addStreamOutput(self, type: .microphone, sampleHandlerQueue: queue) }
         try await s.startCapture()
+        if stopRequested {
+            // stop() chạy khi start còn dở: không giữ stream đang sống.
+            try? await s.stopCapture()
+            return
+        }
         stream = s
     }
 
     public func stop() async {
+        stopRequested = true
         try? await stream?.stopCapture()
         stream = nil
     }

@@ -24,9 +24,10 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
     private let queue = DispatchQueue(label: "io.github.sonvh33.screenrec.capture")
     private var mapper = TimelineMapper(hasMic: false)
     private var writer: IntermediateWriter?
-    private var failureReported = false
+    private var stopReported = false
+    private var stopped = false
 
-    /// `offline: true` chỉ dùng trong test: writer chờ input sẵn sàng thay vì bỏ buffer.
+    /// `offline: true` chỉ dùng trong test: append chờ input sẵn sàng thay vì bỏ buffer. Writer luôn realTime (realTime:false có thể kẹt interleave khi video chạy trước audio).
     public init(engine: CaptureEngine, movieURL: URL,
                 hostClock: @escaping () -> Double = { CMClockGetTime(CMClockGetHostTimeClock()).seconds },
                 offline: Bool = false) {
@@ -43,15 +44,25 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
         let w = try IntermediateWriter(config: WriterConfig(
             url: movieURL, width: g.width, height: g.height, fps: g.fps,
             videoBitrate: request.quality.videoBitrate(width: g.width, height: g.height),
-            hasMic: hasMic, realTime: !offline))
+            hasMic: hasMic, realTime: true))
         try w.start()
         let mic = hasMic
         queue.sync {
             mapper = TimelineMapper(hasMic: mic)
             writer = w
-            failureReported = false
+            stopReported = false
+            stopped = false
         }
-        try await engine.start(queue: queue)
+        do {
+            try await engine.start(queue: queue)
+        } catch {
+            let dead: IntermediateWriter? = queue.sync {
+                defer { writer = nil }
+                return writer
+            }
+            dead?.cancel()
+            throw error
+        }
     }
 
     public func pause() {
@@ -69,6 +80,8 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
     }
 
     public func stop() async throws {
+        // Từ đây onStop không được gọi nữa (người dùng đã chủ động dừng).
+        queue.sync { stopped = true }
         await engine.stop()
         let w: IntermediateWriter? = queue.sync {
             defer { writer = nil }
@@ -98,12 +111,14 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
 
     /// Writer hỏng giữa chừng thì báo đúng một lần để app dừng và lưu phần đã có.
     private func reportWriterFailureIfNeeded(_ writer: IntermediateWriter) {
-        guard !failureReported, let failure = writer.failure else { return }
-        failureReported = true
+        guard let failure = writer.failure else { return }
         captureDidStop(.failed(String(describing: failure)))
     }
 
     public func captureDidStop(_ reason: CaptureStopReason) {
+        // Engine gọi trên `queue`; cờ chỉ đụng trên hàng đợi này. Mỗi phiên chỉ báo một lần, và không báo sau stop().
+        guard !stopped, !stopReported else { return }
+        stopReported = true
         DispatchQueue.main.async { self.onStop?(reason) }
     }
 }

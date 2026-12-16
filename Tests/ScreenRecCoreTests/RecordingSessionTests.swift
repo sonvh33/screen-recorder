@@ -30,6 +30,14 @@ final class FakeEngine: CaptureEngine {
     }
 }
 
+final class FailingStartEngine: CaptureEngine {
+    weak var sink: CaptureSink?
+    struct Boom: Error {}
+    func prepare(_ request: CaptureRequest) async throws -> VideoGeometry { VideoGeometry(width: 320, height: 240, fps: 30) }
+    func start(queue: DispatchQueue) async throws { throw Boom() }
+    func stop() async {}
+}
+
 final class HostClock {
     var now = 1_000.0
 }
@@ -77,5 +85,36 @@ struct RecordingSessionTests {
         }
         engine.emitVideo(host: 1)
         try await session.stop()
+    }
+
+    @Test func failedEngineStartCleansUp() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let session = RecordingSession(engine: FailingStartEngine(), movieURL: url, offline: true)
+        await #expect(throws: FailingStartEngine.Boom.self) {
+            try await session.start(CaptureRequest(target: .display(1), quality: .standard, showsCursor: true, micDeviceID: nil))
+        }
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func mutedMicIsSilentInFile() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let engine = FakeEngine()
+        let session = RecordingSession(engine: engine, movieURL: url, hostClock: { 1_000 }, offline: true)
+        try await session.start(CaptureRequest(target: .display(1), quality: .standard, showsCursor: true, micDeviceID: "BuiltIn"))
+        for i in 0..<60 {
+            let host = 1_000 + Double(i) / 30
+            if i == 15 { session.setMicMuted(true) }
+            if i == 30 { session.setMicMuted(false) }
+            engine.emitVideo(host: host)
+            engine.emitAudio(host: host, track: .system)
+            engine.emitAudio(host: host, track: .mic)
+        }
+        try await session.stop()
+        let mic = try await Synthetic.readLeft(url, tracks: [1])
+        #expect(mic.count > 48_000)
+        #expect(Synthetic.rms(mic[Int(0.6 * 48_000)..<Int(0.9 * 48_000)]) < 0.01)
+        #expect(Synthetic.rms(mic[Int(0.1 * 48_000)..<Int(0.4 * 48_000)]) > 0.1)
     }
 }
