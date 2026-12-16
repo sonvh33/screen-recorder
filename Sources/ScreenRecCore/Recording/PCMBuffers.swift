@@ -4,6 +4,7 @@ import Foundation
 
 public enum PCMError: Error, Equatable {
     case unsupportedFormat
+    case empty
     case status(OSStatus)
 }
 
@@ -82,6 +83,7 @@ public enum AudioBufferFactory {
     }
 
     private static func build(format: PCMFormat, start: CMTime, frames: Int, values: [Float]) throws -> CMSampleBuffer {
+        guard frames > 0, !values.isEmpty else { throw PCMError.empty }
         var asbd = format.streamDescription
         var desc: CMAudioFormatDescription?
         var st = CMAudioFormatDescriptionCreate(allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: 0, layout: nil,

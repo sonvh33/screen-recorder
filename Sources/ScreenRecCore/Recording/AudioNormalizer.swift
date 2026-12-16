@@ -29,7 +29,7 @@ public final class AudioNormalizer {
     }
 
     static func interleave(_ s: [[Float]]) -> [Float] {
-        let n = s[0].count
+        let n = min(s[0].count, s[1].count)
         var out = [Float](repeating: 0, count: n * 2)
         for i in 0..<n {
             out[2 * i] = s[0][i]
@@ -48,7 +48,8 @@ public final class AudioNormalizer {
         }
         guard let converter else { throw NormalizeError.convertFailed }
         let frames = stereo[0].count
-        guard frames > 0, let input = AVAudioPCMBuffer(pcmFormat: inFmt, frameCapacity: AVAudioFrameCount(frames)) else { return [] }
+        guard frames > 0 else { return [] }
+        guard let input = AVAudioPCMBuffer(pcmFormat: inFmt, frameCapacity: AVAudioFrameCount(frames)) else { throw NormalizeError.convertFailed }
         input.frameLength = AVAudioFrameCount(frames)
         for c in 0..<2 {
             stereo[c].withUnsafeBufferPointer { input.floatChannelData![c].update(from: $0.baseAddress!, count: frames) }

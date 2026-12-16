@@ -19,6 +19,27 @@ import Testing
         #expect(try AudioNormalizer().normalize(sb) == [0, 1, 10, 11])
     }
 
+    @Test func unequalPlanesDoNotCrashInterleave() {
+        #expect(AudioNormalizer.interleave([[1, 2], []]) == [])
+    }
+
+    @Test func resamplerKeepsStateAcrossBuffers() throws {
+        let normalizer = AudioNormalizer()
+        var left: [Float] = []
+        for i in 0..<10 {
+            let sb = try AudioBufferFactory.make(format: PCMFormat(sampleRate: 24_000, channels: 1, interleaved: false),
+                                                 start: CMTime(value: CMTimeValue(i * 2_400), timescale: 24_000), frames: 2_400) { f, _ in
+                Float(0.5 * sin(2 * Double.pi * 440 * Double(i * 2_400 + f) / 24_000))
+            }
+            let out = try normalizer.normalize(sb)
+            left += stride(from: 0, to: out.count, by: 2).map { out[$0] }
+        }
+        let body = Array(left.dropFirst(200))
+        let maxStep = zip(body, body.dropFirst()).map { abs($1 - $0) }.max() ?? 1
+        // Sine 440 Hz, biên độ 0,5, 48 kHz: bước lớn nhất khoảng 0,03. Converter tạo mới mỗi buffer sinh nhảy ở biên.
+        #expect(maxStep < 0.06)
+    }
+
     @Test func otherSampleRatesAreResampled() throws {
         let normalizer = AudioNormalizer()
         var total = 0

@@ -52,4 +52,10 @@ import Testing
         #expect(starts == [1_000, 49_000, 97_000])
         #expect(sizes == [48_000, 48_000, 24_000])
     }
+
+    @Test func emptyBuffersThrowInsteadOfTrapping() {
+        #expect(throws: PCMError.self) { try AudioBufferFactory.silence(format: .canonical, start: .zero, frames: 0) }
+        #expect(throws: PCMError.self) { try AudioBufferFactory.make(format: .canonical, start: .zero, interleaved: []) }
+        #expect(throws: PCMError.self) { try AudioBufferFactory.make(format: .canonical, start: .zero, frames: 0) { _, _ in 0 } }
+    }
 }
