@@ -149,12 +149,17 @@ extension AppModel {
     }
 
     /// Gọi khi cắm/rút màn hình. Màn hình đang ghi biến mất thì dừng và lưu.
+    /// Chỉ kết luận đã mất sau hai lần liệt kê thành công liên tiếp (cách nhau ~0,5 giây) đều không thấy màn hình (I5).
     public func screensChanged() async {
-        await refreshSources()
-        if isRecording, case let .display(id)? = recordingTarget, !displays.contains(where: { $0.id == id }) {
-            showToast(Msg.displayGone)
-            await stopAndFinalize()
-        }
+        let listed = await refreshSources()
+        guard isRecording, case let .display(id)? = recordingTarget else { return }
+        guard listed, !displays.contains(where: { $0.id == id }) else { return }
+        try? await Task.sleep(for: displayRecheckDelay)
+        guard isRecording, recordingTarget == .display(id), let again = try? await env.sources.displays() else { return }
+        displays = again
+        guard !again.contains(where: { $0.id == id }), isRecording, recordingTarget == .display(id) else { return }
+        showToast(Msg.displayGone)
+        await stopAndFinalize()
     }
 
     /// Gọi khi cắm/rút micro. Micro đang ghi biến mất thì ghi tiếp với tiếng mic im lặng.

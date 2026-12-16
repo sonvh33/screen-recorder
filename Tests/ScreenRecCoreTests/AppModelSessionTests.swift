@@ -328,3 +328,63 @@ import Testing
         #expect(h.model.phase == .saved)
     }
 }
+
+/// I5: lỗi thoáng qua khi liệt kê màn hình không được làm mất danh sách hay dừng bản ghi.
+@MainActor
+@Suite struct AppModelDisplayTests {
+    func recording(_ h: Harness) async {
+        await h.model.launch()
+        h.model.displayRecheckDelay = .milliseconds(10)
+        await h.model.startTapped()
+        #expect(h.model.phase == .recording)
+        h.advance(5)
+    }
+
+    @Test func refreshKeepsDisplaysWhenCatalogThrows() async {
+        let h = makeHarness()
+        await h.model.launch()
+        #expect(h.model.displays == [builtInDisplay])
+        h.sources.displayFailures = 1
+        await h.model.refreshSources()
+        #expect(h.model.displays == [builtInDisplay])
+        #expect(h.model.selectedDisplayID == 1)
+    }
+
+    @Test func singleOmissionDoesNotStop() async {
+        let h = makeHarness()
+        await recording(h)
+        h.sources.displayOmissions = 1
+        await h.model.screensChanged()
+        #expect(h.model.phase == .recording)
+        #expect(h.model.toast == nil)
+    }
+
+    @Test func catalogErrorDoesNotStop() async {
+        let h = makeHarness()
+        await recording(h)
+        h.sources.displayFailures = 1
+        await h.model.screensChanged()
+        #expect(h.model.phase == .recording)
+        #expect(h.model.displays == [builtInDisplay])
+    }
+
+    @Test func errorOnRecheckDoesNotStop() async {
+        let h = makeHarness()
+        await recording(h)
+        h.sources.displayList = []
+        // Lần đầu thấy mất, lần kiểm tra lại thì lỗi: chưa đủ để kết luận.
+        h.sources.failingDisplayCalls = [h.sources.displayCalls + 2]
+        await h.model.screensChanged()
+        #expect(h.sources.displayCalls >= 2)
+        #expect(h.model.phase == .recording)
+    }
+
+    @Test func displayGoneTwiceStopsAndSaves() async {
+        let h = makeHarness()
+        await recording(h)
+        h.sources.displayList = []
+        await h.model.screensChanged()
+        #expect(h.model.toast == "Màn hình đang ghi đã bị ngắt nên ScreenRec đã dừng và lưu phần đã ghi.")
+        #expect(h.model.phase == .saved)
+    }
+}

@@ -81,6 +81,7 @@ public final class AppModel {
     @ObservationIgnored var monitorInterval: Duration = .seconds(2)
     @ObservationIgnored var diskCheckEvery = 5
     @ObservationIgnored var activityToken: NSObjectProtocol?
+    @ObservationIgnored var displayRecheckDelay: Duration = .milliseconds(500)
 
     static let activityReason = "ScreenRec đang ghi"
 
@@ -216,10 +217,14 @@ public final class AppModel {
 
     // MARK: Nguồn ghi và micro
 
-    public func refreshSources() async {
-        displays = (try? await env.sources.displays()) ?? []
+    /// Trả false nếu không liệt kê được màn hình. Khi đó giữ nguyên danh sách cũ: lỗi thoáng qua không được xóa lựa chọn (I5).
+    @discardableResult
+    public func refreshSources() async -> Bool {
+        let list = try? await env.sources.displays()
+        if let list { displays = list }
+        defer { refreshMics() }
         if let d = DisplaySelection.resolve(selected: selectedDisplayID, available: displays) { selectedDisplayID = d.id }
-        refreshMics()
+        return list != nil
     }
 
     public func refreshMics() {

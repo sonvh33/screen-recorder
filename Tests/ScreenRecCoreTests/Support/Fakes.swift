@@ -31,7 +31,26 @@ import Foundation
         existingWindows = Set(windows.map(\.id))
     }
 
-    func displays() async throws -> [DisplayItem] { displayList }
+    /// Số lần gọi displays() tới sẽ ném lỗi / trả danh sách rỗng (lỗi thoáng qua của ScreenCaptureKit).
+    var displayFailures = 0
+    var displayOmissions = 0
+    var displayCalls = 0
+    /// Số thứ tự (tính từ 1) của những lần gọi displays() sẽ ném lỗi.
+    var failingDisplayCalls: Set<Int> = []
+
+    func displays() async throws -> [DisplayItem] {
+        displayCalls += 1
+        if failingDisplayCalls.contains(displayCalls) { throw Boom() }
+        if displayFailures > 0 {
+            displayFailures -= 1
+            throw Boom()
+        }
+        if displayOmissions > 0 {
+            displayOmissions -= 1
+            return []
+        }
+        return displayList
+    }
     func windows() async throws -> [WindowItem] { windowList }
     func windowExists(_ id: UInt32) async -> Bool { existingWindows.contains(id) }
 }
