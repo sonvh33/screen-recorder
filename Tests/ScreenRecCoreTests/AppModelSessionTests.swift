@@ -159,7 +159,11 @@ import Testing
     @Test func recoveryDeleteAsksTwice() async throws {
         let h = makeHarness(dialogAnswers: [.secondary, .secondary])
         try leaveUnfinished(h, exportMp3: true)
+        // Lần trước app bị tắt giữa lúc tạo file: còn file tạm ẩn, phải được dọn.
+        let stale = h.folder.appendingPathComponent(".ScreenRec 2026-12-16 09-12-00 - tieng-mic.partial.mp3")
+        try Data([1]).write(to: stale)
         await h.model.launch()
+        #expect(!FileManager.default.fileExists(atPath: stale.path))
         #expect(h.dialogs.asked.count == 2)
         #expect(h.dialogs.asked.last == .confirmDeleteRecovery)
         #expect(h.finalizer.plans.isEmpty)

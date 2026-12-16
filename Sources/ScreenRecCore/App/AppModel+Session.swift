@@ -245,6 +245,7 @@ extension AppModel {
         let kind = DialogKind.recovery(date: Format.recoveryDate(p.info.startedAt), duration: Format.hms(duration))
         let first = await env.dialogs.ask(kind)
         guard phase == .ready else { return }
+        Finalizer.removeStalePartials(baseName: p.info.baseName, folder: saveFolder)
         if first == .primary {
             await runFinalize(p, duration: duration, lenient: true)
         } else {

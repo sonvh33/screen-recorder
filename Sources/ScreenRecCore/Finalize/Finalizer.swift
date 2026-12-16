@@ -58,6 +58,16 @@ public struct Finalizer: Finalizing {
         return url.deletingLastPathComponent().appendingPathComponent(name).appendingPathExtension(url.pathExtension)
     }
 
+    /// Xóa file tạm ẩn còn sót của bản ghi `baseName` (ví dụ app bị tắt giữa lúc tạo file).
+    /// Khôi phục có thể tạo nhóm tên "(2)" khác nên file tạm cũ không tự bị ghi đè. Chỉ gọi khi không có lần tạo file nào đang chạy.
+    public static func removeStalePartials(baseName: String, folder: URL) {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: folder.path) else { return }
+        for name in names where name.hasPrefix("." + baseName) && name.contains(".partial.") {
+            try? fm.removeItem(at: folder.appendingPathComponent(name))
+        }
+    }
+
     static func make(_ file: OutputFile, index i: Int, input: URL, lenient: Bool, report: SerialProgress,
                      created: CreatedFiles) async throws -> SavedFile {
         let step = ProgressThrottle { report(i, $0) }

@@ -59,6 +59,40 @@ struct FinalizerTests {
         for f in plan { #expect(FileManager.default.fileExists(atPath: f.url.path)) }
     }
 
+    @Test func removeStalePartialsOnlyTouchesThatRecording() throws {
+        let dir = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let base = "ScreenRec 2026-12-16 09-12-00"
+        let stale = [".\(base).partial.mp4", ".\(base) - tieng-mic.partial.mp3", ".\(base) (2).partial.mp4"]
+        let keep = ["\(base).mp4", ".ScreenRec 2026-12-16 10-00-00.partial.mp4", ".\(base).notes"]
+        for name in stale + keep { try Data([1]).write(to: dir.appendingPathComponent(name)) }
+        Finalizer.removeStalePartials(baseName: base, folder: dir)
+        let left = Set(try FileManager.default.contentsOfDirectory(atPath: dir.path))
+        #expect(left == Set(keep))
+    }
+
+    /// Một mp3 lỗi thì Finalizer hủy nhóm; lần đọc PCM đang chạy phải dừng sớm thay vì đọc hết file.
+    @Test func cancelledReadStopsEarly() async throws {
+        let dir = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appendingPathComponent("capture.mov")
+        try await Synthetic.writeIntermediate(to: mov, seconds: 2)
+        let all = Mp4PumpWatchdogTests.Counter()
+        try await PCMReader.read(url: mov, trackIndices: nil) { _ in all.add(1) }
+        let seen = Mp4PumpWatchdogTests.Counter()
+        let task = Task {
+            try await PCMReader.read(url: mov, trackIndices: nil) { _ in
+                seen.add(1)
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        task.cancel()
+        let result = await task.result
+        #expect(throws: CancellationError.self) { try result.get() }
+        #expect(seen.value < all.value, "đọc \(seen.value)/\(all.value) khối")
+    }
+
     @Test func partialNameIsHiddenInSameFolder() {
         let url = URL(fileURLWithPath: "/tmp/rec/ScreenRec 2026-12-16 09-12-00 - tieng-mic.mp3")
         #expect(Finalizer.partialURL(for: url).path == "/tmp/rec/.ScreenRec 2026-12-16 09-12-00 - tieng-mic.partial.mp3")
