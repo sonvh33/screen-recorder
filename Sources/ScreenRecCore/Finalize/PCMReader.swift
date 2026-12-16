@@ -22,8 +22,10 @@ public enum PCMReader {
     /// Đọc bản trộn các track tiếng `trackIndices` (theo thứ tự track trong file; nil là mọi track),
     /// gọi `body` với từng khối Float32 stereo xen kẽ 48 kHz.
     public static func read(url: URL, trackIndices: [Int]?, lenient: Bool = false,
-                            progress: (Double) -> Void = { _ in },
+                            progress report: @escaping (Double) -> Void = { _ in },
                             body: (UnsafeBufferPointer<Float>) throws -> Void) async throws {
+        let progress = ProgressThrottle(report)
+        progress(0)
         let asset = AVURLAsset(url: url)
         let all = try await asset.loadTracks(withMediaType: .audio)
         let tracks = trackIndices.map { $0.compactMap { all.indices.contains($0) ? all[$0] : nil } } ?? all
@@ -52,5 +54,23 @@ public enum PCMReader {
         }
         if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
         progress(1)
+    }
+}
+
+/// M1: báo tiến trình chỉ khi đổi từ 0,005 trở lên (luôn báo 0 và 1), để giao diện không bị gọi hàng nghìn lần.
+final class ProgressThrottle: @unchecked Sendable {
+    static let step = 0.005
+    private let lock = NSLock()
+    private let body: (Double) -> Void
+    private var last: Double?
+
+    init(_ body: @escaping (Double) -> Void) { self.body = body }
+
+    func callAsFunction(_ value: Double) {
+        lock.lock()
+        let emit = value == 0 || value == 1 || last.map { abs(value - $0) >= Self.step } ?? true
+        if emit { last = value }
+        lock.unlock()
+        if emit { body(value) }
     }
 }

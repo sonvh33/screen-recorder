@@ -3,7 +3,9 @@ import CoreMedia
 
 /// Tạo mp4: hình lấy nguyên từ file trung gian (không mã hóa lại), tiếng là bản trộn mọi track, mã hóa AAC (D3, BR-11).
 public enum Mp4Composer {
-    public static func compose(input: URL, output: URL, lenient: Bool = false, progress: @escaping (Double) -> Void) async throws {
+    public static func compose(input: URL, output: URL, lenient: Bool = false, progress report: @escaping (Double) -> Void) async throws {
+        let progress = ProgressThrottle(report)
+        progress(0)
         let asset = AVURLAsset(url: input)
         guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else { throw MediaError.noVideo }
         let audioTracks = try await asset.loadTracks(withMediaType: .audio)

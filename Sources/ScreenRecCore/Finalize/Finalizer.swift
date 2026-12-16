@@ -49,16 +49,17 @@ public struct Finalizer: Finalizing {
     }
 
     static func make(_ file: OutputFile, index i: Int, input: URL, lenient: Bool, report: SerialProgress) async throws -> SavedFile {
-        report(i, 0)
+        let step = ProgressThrottle { report(i, $0) }
+        step(0)
         switch file.kind {
         case .mp4:
-            try await Mp4Composer.compose(input: input, output: file.url, lenient: lenient) { report(i, min($0, 0.999)) }
+            try await Mp4Composer.compose(input: input, output: file.url, lenient: lenient) { step(min($0, 0.999)) }
         case .mp3Mix, .mp3System, .mp3Mic:
             try await Mp3Exporter.export(input: input, trackIndices: file.kind.audioTracks ?? [0],
-                                         output: file.url, lenient: lenient) { report(i, min($0, 0.999)) }
+                                         output: file.url, lenient: lenient) { step(min($0, 0.999)) }
         }
         let size = (try? FileManager.default.attributesOfItem(atPath: file.url.path)[.size] as? NSNumber)?.int64Value ?? 0
-        report(i, 1)
+        step(1)
         return SavedFile(kind: file.kind, url: file.url, bytes: size)
     }
 }
