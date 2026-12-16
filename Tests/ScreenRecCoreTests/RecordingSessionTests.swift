@@ -82,22 +82,24 @@ struct RecordingSessionTests {
         try await session.start(CaptureRequest(target: .display(1), quality: .standard, showsCursor: true, micDeviceID: nil))
         engine.emitVideo(host: 1_000, shade: 40)
         engine.emitAudio(host: 1_000, track: .system)
-        // Màn hình tĩnh 1,5 s: nhịp giữ khung (0,5 s một lần) ghi lại khung tối ở 1001,5.
+        // Màn hình tĩnh 1,5 s: nhịp giữ khung ghi lại khung tối ở 1001,5.
         clock.now = 1_001.5
-        try await Task.sleep(for: .milliseconds(1_200))
-        // Khung sáng chụp ở 1001,4 nhưng tới sau nhịp, lúc đồng hồ đã sang 1001,6. Sau đó màn hình lại tĩnh.
+        session.tickKeepAliveForTesting()
+        // Khung sáng chụp ở 1001,4 nhưng tới sau nhịp. Sau đó màn hình lại tĩnh.
         clock.now = 1_001.6
         engine.emitVideo(host: 1_001.4, shade: 220)
         engine.emitAudio(host: 1_001.4, track: .system)
         try await session.stop()
-        let shades = try await Self.videoShades(url)
-        #expect(shades.count >= 3, "khung đầu, khung giữ nhịp và khung mới: \(shades)")
-        #expect(shades.first.map { abs(Int($0) - 40) < 20 } == true, "\(shades)")
-        #expect(shades.last.map { abs(Int($0) - 220) < 20 } == true, "khung cuối phải là hình mới: \(shades)")
+        let frames = try await Self.videoFrames(url)
+        let shades = frames.map(\.shade)
+        #expect(frames.count == 3, "khung đầu, khung giữ nhịp và khung mới: \(frames)")
+        #expect(shades.first.map { abs(Int($0) - 40) < 20 } == true, "\(frames)")
+        #expect(shades.last.map { abs(Int($0) - 220) < 20 } == true, "khung cuối phải là hình mới: \(frames)")
     }
 
-    /// N1, nhánh dự phòng: khung tới khi đồng hồ chưa nhích qua dấu của nhịp giữ khung thì nhịp kế tiếp ghi nó.
-    @Test func lateFrameIsWrittenByNextTickWhenClockHasNotMoved() async throws {
+    /// N1: khung tới muộn được đặt ngay sau dấu của nhịp, không theo giờ tới nơi; khung chụp sau nhịp giữ PTS gốc,
+    /// để hình không trễ dần so với tiếng khi màn hình bắt đầu chuyển động trở lại.
+    @Test func framesAfterKeepAliveKeepTheirCaptureTime() async throws {
         let url = Synthetic.tempURL("mov")
         defer { try? FileManager.default.removeItem(at: url) }
         let engine = FakeEngine()
@@ -107,34 +109,41 @@ struct RecordingSessionTests {
         engine.emitVideo(host: 1_000, shade: 40)
         engine.emitAudio(host: 1_000, track: .system)
         clock.now = 1_001.5
-        try await Task.sleep(for: .milliseconds(1_200))
-        engine.emitVideo(host: 1_001.4, shade: 220)
-        clock.now = 1_001.7
-        try await Task.sleep(for: .milliseconds(800))
-        engine.emitAudio(host: 1_001.4, track: .system)
+        session.tickKeepAliveForTesting()
+        // Các khung tới khi đồng hồ đã ở 1001,9 (độ trễ giao khung lớn).
+        clock.now = 1_001.9
+        engine.emitVideo(host: 1_001.45, shade: 100)
+        engine.emitVideo(host: 1_001.48, shade: 160)
+        engine.emitVideo(host: 1_001.53, shade: 220)
+        engine.emitAudio(host: 1_001.5, track: .system)
         try await session.stop()
-        let shades = try await Self.videoShades(url)
-        #expect(shades.last.map { abs(Int($0) - 220) < 20 } == true, "khung cuối phải là hình mới: \(shades)")
+        let frames = try await Self.videoFrames(url)
+        #expect(frames.count == 5, "\(frames)")
+        let pts = frames.map(\.pts)
+        let step = RecordingSession.retimeStep
+        let expected = [0, 1.5, 1.5 + step, 1.5 + 2 * step, 1.53]
+        #expect(pts.count == expected.count && zip(pts, expected).allSatisfy { abs($0 - $1) < 0.002 }, "\(frames)")
+        #expect(zip(frames.map(\.shade).suffix(3), [100, 160, 220]).allSatisfy { abs(Int($0) - $1) < 20 }, "\(frames)")
     }
 
-    /// Độ sáng (kênh B ở giữa ảnh) của từng khung video trong file.
-    static func videoShades(_ url: URL) async throws -> [UInt8] {
+    /// PTS (giây) và độ sáng (kênh B ở giữa ảnh) của từng khung video trong file.
+    static func videoFrames(_ url: URL) async throws -> [(pts: Double, shade: UInt8)] {
         let asset = AVURLAsset(url: url)
         let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
         reader.add(output)
         #expect(reader.startReading())
-        var shades: [UInt8] = []
+        var frames: [(pts: Double, shade: UInt8)] = []
         while let sb = output.copyNextSampleBuffer() {
             guard let pb = CMSampleBufferGetImageBuffer(sb) else { continue }
             CVPixelBufferLockBaseAddress(pb, .readOnly)
             let base = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
             let offset = CVPixelBufferGetHeight(pb) / 2 * CVPixelBufferGetBytesPerRow(pb) + CVPixelBufferGetWidth(pb) / 2 * 4
-            shades.append(base[offset])
+            frames.append((CMSampleBufferGetPresentationTimeStamp(sb).seconds, base[offset]))
             CVPixelBufferUnlockBaseAddress(pb, .readOnly)
         }
-        return shades
+        return frames.sorted { $0.pts < $1.pts }
     }
 
     @Test func engineStopIsForwardedOnMainQueue() async throws {

@@ -139,21 +139,25 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
 
     /// N1: khung giữ nhịp được đóng dấu "bây giờ". Khung thật chụp ngay trước nhịp đó nhưng tới sau thì bị
     /// mapper bỏ vì thời gian lùi, và khung kết thúc một đoạn màn hình tĩnh bị mất. Khung như vậy mới hơn khung
-    /// thật cuối cùng, nên ghi nó ở thời điểm hiện tại; nếu đồng hồ chưa nhích thì để nhịp kế tiếp ghi lại.
+    /// thật cuối cùng, nên ghi nó ngay sau dấu của khung trước (`retimeStep`). Không đóng dấu theo giờ tới nơi: các khung
+    /// thật chụp sau nhịp vẫn đi đường thường với PTS gốc, hình không bị trễ so với tiếng.
     private func retimeFrameOverlappingKeepAlive(_ sb: CMSampleBuffer, host: Double, writer: IntermediateWriter) {
         guard host.isFinite, let stamped = lastVideoHost, host <= stamped,
               lastRealVideoHost.map({ host > $0 }) ?? false,
               !mapper.isPaused, !mapper.isInsidePause(host) else { return }
         lastVideo = sb
         lastRealVideoHost = host
-        let now = hostClock()
-        if now > stamped, case let .write(t, _) = mapper.map(.video, hostTime: now) {
-            lastVideoHost = now
-            writeVideo(sb, at: t, to: writer)
-        } else {
-            lastVideoHost = stamped - Self.keepAliveAfter
-        }
+        let retimed = stamped + Self.retimeStep
+        guard case let .write(t, _) = mapper.map(.video, hostTime: retimed) else { return }
+        lastVideoHost = retimed
+        writeVideo(sb, at: t, to: writer)
     }
+
+    /// Hai đơn vị của timescale 600 mà writer dùng cho video, để PTS sau khi làm tròn vẫn tăng ngặt.
+    static let retimeStep = 2.0 / 600
+
+    /// Chỉ cho test: chạy một nhịp giữ khung ngay (trên `queue`), không phải chờ timer.
+    func tickKeepAliveForTesting() { queue.sync { keepVideoAlive() } }
 
     private func writeVideo(_ sb: CMSampleBuffer, at t: Double, to writer: IntermediateWriter) {
         writer.appendVideo(sb, at: t, wait: offline)
