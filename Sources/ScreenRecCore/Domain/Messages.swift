@@ -7,6 +7,9 @@ public enum Msg {
     public static let micPermissionMissing = "Chưa có quyền dùng micro. Bấm để mở System Settings." // BR-03
     public static let pickWindow = "Chọn cửa sổ cần ghi." // BR-05
     public static let tooShort = "Bản ghi quá ngắn (dưới 1 giây) nên không được lưu." // BR-12
+    /// I2: ổ đĩa không đủ chỗ cho các file sẽ tạo, nên chưa chạy bước tạo file.
+    public static let finalizeNoSpace =
+        "Ổ đĩa không đủ chỗ để tạo file. Bản ghi gốc vẫn được giữ, giải phóng dung lượng rồi mở lại ScreenRec để thử lại."
     public static let finalizeFailed = "Không tạo được file mp4. Bản ghi gốc vẫn được giữ, mở lại ScreenRec để thử lại." // BR-16
     /// Câu mới, prototype chưa có: stream không khởi động được vì lý do khác thiếu quyền hoặc mất nguồn.
     public static let startFailed = "Không bắt đầu ghi được. Thử lại hoặc mở lại ScreenRec."

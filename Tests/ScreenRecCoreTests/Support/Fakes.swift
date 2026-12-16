@@ -45,8 +45,11 @@ import Foundation
 
 final class FakeDisk: DiskSpaceProviding {
     var bytes: Int64?
+    /// Dung lượng trống thật (không tính phần macOS có thể dọn). nil là bằng `bytes`.
+    var realBytes: Int64?
     init(_ bytes: Int64?) { self.bytes = bytes }
     func freeBytes(at url: URL) -> Int64? { bytes }
+    func realFreeBytes(at url: URL) -> Int64? { realBytes ?? bytes }
 }
 
 @MainActor final class FakeDialogs: DialogPresenting {
@@ -141,6 +144,8 @@ struct Harness {
     let opened: Box<[URL]>
     let nextStartError: Box<Error?>
     let activity: FakeActivity
+    /// Kích thước giả của capture.mov mà AppModel đọc khi theo dõi ổ đĩa.
+    let intermediateBytes: Box<Int64?>
 
     var session: FakeSession? { sessions.value.last }
     func advance(_ seconds: TimeInterval) { now.value = now.value.addingTimeInterval(seconds) }
@@ -171,6 +176,7 @@ func makeHarness(setUp: Bool = true, screen: Bool = true, mic: MicPermission = .
     let opened = Box<[URL]>([])
     let nextStartError = Box<Error?>(nil)
     let activity = FakeActivity()
+    let intermediateBytes = Box<Int64?>(nil)
     let env = AppEnvironment(
         settings: settings, permissions: permissions, sources: sources, mics: mics, disk: disk, dialogs: dialogs,
         finalizer: finalizer,
@@ -186,10 +192,12 @@ func makeHarness(setUp: Bool = true, screen: Bool = true, mic: MicPermission = .
         now: { now.value },
         openURL: { opened.value.append($0) },
         reveal: { opened.value.append(contentsOf: $0) },
-        activity: activity)
+        activity: activity,
+        fileSize: { _ in intermediateBytes.value })
     return Harness(model: AppModel(env: env), settings: settings, permissions: permissions, sources: sources, mics: mics,
                    disk: disk, dialogs: dialogs, finalizer: finalizer, folder: folder, now: now, sessions: sessions,
-                   folderWritable: writable, opened: opened, nextStartError: nextStartError, activity: activity)
+                   folderWritable: writable, opened: opened, nextStartError: nextStartError, activity: activity,
+                   intermediateBytes: intermediateBytes)
 }
 
 @MainActor final class SuspendingDialogs: DialogPresenting {

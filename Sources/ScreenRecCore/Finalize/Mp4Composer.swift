@@ -12,8 +12,8 @@ public enum Mp4Composer {
 
         try? FileManager.default.removeItem(at: output)
         let reader = try AVAssetReader(asset: asset)
+        // Không bật shouldOptimizeForNetworkUse: nó viết lại cả file lần nữa và cần thêm một bản sao chỗ trống (I2c).
         let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
-        writer.shouldOptimizeForNetworkUse = true
 
         let videoOut = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: nil)
         videoOut.alwaysCopiesSampleData = false

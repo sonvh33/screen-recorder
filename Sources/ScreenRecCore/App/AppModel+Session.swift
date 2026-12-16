@@ -62,6 +62,17 @@ extension AppModel {
     func runFinalize(_ p: PendingRecording, duration: Double, lenient: Bool) async {
         let plan = OutputPlan.make(baseName: p.info.baseName, folder: saveFolder, exportMp3: exportMp3, hasMic: p.info.hasMic)
         phase = .finalizing
+        // I2b: không đủ chỗ cho các file sẽ tạo thì chưa chạy, giữ file trung gian để thử lại bằng khôi phục.
+        let required = DiskMath.finalizeRequiredBytes(intermediateBytes: env.fileSize(p.movieURL) ?? 0, duration: duration,
+                                                      mp3Count: plan.filter { $0.kind != .mp4 }.count)
+        if let free = env.disk.realFreeBytes(at: saveFolder), free < required {
+            finalize = nil
+            notice = Msg.finalizeNoSpace
+            phase = .ready
+            startReadyTimer()
+            refreshDisk()
+            return
+        }
         finalize = FinalizeStatus(steps: plan.map(\.kind), index: 0, fraction: 0, duration: duration)
         do {
             let files = try await env.finalizer.run(input: p.movieURL, plan: plan, lenient: lenient) { [weak self] index, fraction in
@@ -116,7 +127,8 @@ extension AppModel {
 
     func checkDisk() async {
         guard isRecording else { return }
-        if let free = env.disk.freeBytes(at: saveFolder), DiskMath.mustStop(freeBytes: free) {
+        let intermediate = pending.flatMap { env.fileSize($0.movieURL) } ?? 0
+        if let free = env.disk.realFreeBytes(at: saveFolder), DiskMath.mustStop(freeBytes: free, intermediateBytes: intermediate) {
             showToast(Msg.diskFull)
             await stopAndFinalize()
         }

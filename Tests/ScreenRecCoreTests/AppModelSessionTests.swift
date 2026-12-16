@@ -269,3 +269,62 @@ import Testing
         #expect(h.session?.calls.filter { $0 == "stop" }.count == 1)
     }
 }
+
+/// I2: ổ đĩa phải còn đủ chỗ để tạo file sau khi dừng.
+@MainActor
+@Suite struct AppModelDiskTests {
+    func recording(_ h: Harness) async {
+        await h.model.launch()
+        await h.model.startTapped()
+        #expect(h.model.phase == .recording)
+    }
+
+    @Test func stopThresholdFollowsIntermediateSize() async {
+        let h = makeHarness()
+        await recording(h)
+        h.advance(60)
+        h.intermediateBytes.value = 1_000_000_000
+        h.disk.realBytes = 1_700_000_000
+        await h.model.checkDisk()
+        #expect(h.model.phase == .recording)
+        h.disk.realBytes = 1_500_000_000
+        await h.model.checkDisk()
+        #expect(h.model.toast == "Ổ đĩa sắp đầy nên ScreenRec đã dừng ghi và lưu phần đã ghi.")
+        #expect(h.model.phase == .saved)
+    }
+
+    @Test func stopUsesRealFreeSpace() async {
+        let h = makeHarness()
+        await recording(h)
+        h.advance(60)
+        h.disk.bytes = 50_000_000_000
+        h.disk.realBytes = 400_000_000
+        await h.model.checkDisk()
+        #expect(h.model.phase == .saved)
+    }
+
+    @Test func finalizeIsSkippedWhenSpaceIsShort() async {
+        let h = makeHarness()
+        await recording(h)
+        h.advance(3_600)
+        h.intermediateBytes.value = 2_000_000_000
+        h.disk.realBytes = 2_500_000_000  // cần 2,2 GB + 3 × 86,4 MB + 100 MB = 2,5592 GB
+        await h.model.stopAndFinalize()
+        #expect(h.finalizer.plans.isEmpty)
+        #expect(h.model.phase == .ready)
+        #expect(h.model.notice == "Ổ đĩa không đủ chỗ để tạo file. Bản ghi gốc vẫn được giữ, giải phóng dung lượng rồi mở lại ScreenRec để thử lại.")
+        #expect(FileManager.default.fileExists(atPath: h.folder.appendingPathComponent(".screenrec-tmp").path))
+        #expect(!h.activity.active)
+    }
+
+    @Test func finalizeRunsWhenSpaceIsEnough() async {
+        let h = makeHarness()
+        await recording(h)
+        h.advance(3_600)
+        h.intermediateBytes.value = 2_000_000_000
+        h.disk.realBytes = 2_560_000_000
+        await h.model.stopAndFinalize()
+        #expect(h.finalizer.plans.count == 1)
+        #expect(h.model.phase == .saved)
+    }
+}

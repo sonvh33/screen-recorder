@@ -18,13 +18,16 @@ public struct AppEnvironment {
     public var openURL: (URL) -> Void
     public var reveal: ([URL]) -> Void
     public var activity: ActivityProviding
+    /// Kích thước hiện tại của một file (capture.mov), nil nếu không đọc được.
+    public var fileSize: (URL) -> Int64?
 
     public init(settings: Settings, permissions: PermissionsProviding, sources: SourceCatalogProviding,
                 mics: MicCatalogProviding, disk: DiskSpaceProviding, dialogs: DialogPresenting, finalizer: Finalizing,
                 makeSession: @escaping (URL) -> RecordingSessionProtocol, probeDuration: @escaping (URL) async -> Double?,
                 folderCheck: @escaping (URL) -> Bool, now: @escaping () -> Date,
                 openURL: @escaping (URL) -> Void, reveal: @escaping ([URL]) -> Void,
-                activity: ActivityProviding = SystemActivity()) {
+                activity: ActivityProviding = SystemActivity(),
+                fileSize: @escaping (URL) -> Int64? = AppEnvironment.systemFileSize) {
         self.settings = settings
         self.permissions = permissions
         self.sources = sources
@@ -39,6 +42,11 @@ public struct AppEnvironment {
         self.openURL = openURL
         self.reveal = reveal
         self.activity = activity
+        self.fileSize = fileSize
+    }
+
+    public nonisolated static func systemFileSize(_ url: URL) -> Int64? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value
     }
 
     public static func live(dialogs: DialogPresenting) -> AppEnvironment {
