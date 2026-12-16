@@ -124,10 +124,12 @@ public final class IntermediateWriter {
         if silence { samples = [Float](repeating: 0, count: samples.count) }
         // Con trỏ chỉ được ghi lại khi buffer đã vào writer, để lần sau đặt tiếp liền mạch.
         let placement = cursor.place(fileTime: fileTime, frames: samples.count / 2)
-        guard case let .place(start, gap) = placement else {
+        guard case let .place(start, gap, skip) = placement else {
             droppedBuffers += 1
             return false
         }
+        // Chạy trước quá dung sai: bỏ phần dư ở đầu buffer (I4).
+        if skip > 0 { samples = Array(samples[(skip * 2)...]) }
         guard let buffer = try? AudioBufferFactory.make(format: .canonical, start: CMTime(value: start, timescale: 48_000), interleaved: samples)
         else {
             droppedBuffers += 1

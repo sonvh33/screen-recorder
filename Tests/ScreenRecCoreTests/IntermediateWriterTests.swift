@@ -81,6 +81,24 @@ struct IntermediateWriterTests {
         #expect(total > 2.9)
     }
 
+    /// I4: buffer chạy trước quá 30 ms bị cắt phần dư ở đầu, phần còn lại vẫn vào file.
+    @Test func audioRunningAheadIsTrimmedNotDropped() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try IntermediateWriter(config: WriterConfig(url: url, width: 320, height: 240, fps: 30, videoBitrate: 500_000,
+                                                                 hasMic: false, fragmentSeconds: 1, realTime: true))
+        try writer.start()
+        #expect(writer.appendVideo(Synthetic.videoFrame(pts: .zero), at: 0, wait: true))
+        #expect(writer.appendAudio(Synthetic.sine(440, startFrame: 0, frames: 4_800), track: .system, at: 0, wait: true))
+        // next = 4.800, target = 2.400: bỏ 2.400 khung đầu, ghi 600 khung còn lại.
+        #expect(writer.appendAudio(Synthetic.sine(440, startFrame: 2_400, frames: 3_000), track: .system, at: 0.05, wait: true))
+        #expect(writer.droppedBuffers == 0)
+        try await writer.finish()
+        let track = try #require(try await AVURLAsset(url: url).loadTracks(withMediaType: .audio).first)
+        let d = try await track.load(.timeRange).duration.seconds
+        #expect(abs(d - 5_400.0 / 48_000) < 0.03)
+    }
+
     @Test func regressedVideoTimeIsDropped() async throws {
         let url = Synthetic.tempURL("mov")
         defer { try? FileManager.default.removeItem(at: url) }
