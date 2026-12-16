@@ -27,7 +27,7 @@ public enum Msg {
     public static let micLostStatus = "Mic: đã ngắt"
     public static let micNotRecording = "Mic: không ghi lần này"
     /// I6 (R26): bộ lọc một cửa sổ của ScreenCaptureKit chỉ cho tiếng của app sở hữu cửa sổ đó.
-    public static let windowAudioNote = "Chế độ Một cửa sổ chỉ ghi âm thanh của app có cửa sổ đó, không ghi âm thanh của app khác."
+    public static let windowAudioNote = "Chỉ ghi âm thanh của app sở hữu cửa sổ này. Muốn ghi cả âm thanh của app khác, hãy chọn Toàn màn hình."
 
     public static func lowDisk(freeBytes: Int64) -> String {
         "Ổ đĩa chỉ còn \(Format.gigabytes(freeBytes)) GB trống. Bản ghi dài có thể bị dừng giữa chừng. Vẫn ghi?"

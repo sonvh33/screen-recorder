@@ -86,7 +86,7 @@ import Testing
     @Test func exactCopyFromPrototype() {
         #expect(Msg.folderNotWritable == "Không ghi được vào thư mục này. Chọn thư mục khác.")
         #expect(Msg.pickWindow == "Chọn cửa sổ cần ghi.")
-        #expect(Msg.windowAudioNote == "Chế độ Một cửa sổ chỉ ghi âm thanh của app có cửa sổ đó, không ghi âm thanh của app khác.")
+        #expect(Msg.windowAudioNote == "Chỉ ghi âm thanh của app sở hữu cửa sổ này. Muốn ghi cả âm thanh của app khác, hãy chọn Toàn màn hình.")
         #expect(Msg.tooShort == "Bản ghi quá ngắn (dưới 1 giây) nên không được lưu.")
         #expect(Msg.finalizeFailed == "Không tạo được file mp4. Bản ghi gốc vẫn được giữ, mở lại ScreenRec để thử lại.")
         #expect(Msg.micLost == "Micro vừa bị ngắt. Video vẫn đang ghi, tiếng mic từ lúc này sẽ im lặng.")
