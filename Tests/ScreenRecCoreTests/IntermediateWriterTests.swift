@@ -20,6 +20,19 @@ struct IntermediateWriterTests {
         #expect(abs(videoDuration - 3.0) < 0.1)
     }
 
+    /// M9: video trung gian gắn nhãn màu BT.709 (primaries, transfer, matrix).
+    @Test func videoIsTaggedRec709() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await Synthetic.writeIntermediate(to: url, seconds: 1, hasMic: false)
+        let track = try #require(try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first)
+        let desc = try #require(try await track.load(.formatDescriptions).first)
+        func ext(_ key: CFString) -> String? { CMFormatDescriptionGetExtension(desc, extensionKey: key) as? String }
+        #expect(ext(kCMFormatDescriptionExtension_ColorPrimaries) == (kCMFormatDescriptionColorPrimaries_ITU_R_709_2 as String))
+        #expect(ext(kCMFormatDescriptionExtension_TransferFunction) == (kCMFormatDescriptionTransferFunction_ITU_R_709_2 as String))
+        #expect(ext(kCMFormatDescriptionExtension_YCbCrMatrix) == (kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2 as String))
+    }
+
     @Test func withoutMicHasOneAudioTrack() async throws {
         let url = Synthetic.tempURL("mov")
         defer { try? FileManager.default.removeItem(at: url) }

@@ -88,6 +88,9 @@ public final class ScreenCaptureEngine: NSObject, CaptureEngine, SCStreamOutput,
         cfg.height = size.height
         cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(request.quality.fps))
         cfg.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        // M9: khung YUV theo BT.709 từ không gian màu sRGB, khớp nhãn màu của IntermediateWriter.
+        cfg.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
+        cfg.colorSpaceName = CGColorSpace.sRGB
         cfg.queueDepth = 6
         cfg.showsCursor = request.showsCursor
         cfg.capturesAudio = true

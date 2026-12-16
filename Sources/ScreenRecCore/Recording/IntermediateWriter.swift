@@ -72,6 +72,12 @@ public final class IntermediateWriter {
                 AVVideoMaxKeyFrameIntervalKey: config.fps * 2,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             ] as [String: Any],
+            // M9: gắn nhãn BT.709 khớp với colorMatrix của ScreenCaptureKit, để màu không lệch khi phát.
+            AVVideoColorPropertiesKey: [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ],
         ])
         video.expectsMediaDataInRealTime = config.realTime
         guard writer.canAdd(video) else { throw WriterError.cannotAddInput }
