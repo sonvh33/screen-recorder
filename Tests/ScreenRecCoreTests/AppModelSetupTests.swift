@@ -186,9 +186,16 @@ import Testing
             await Task.yield()
             spins += 1
         }
-        if dialogs.continuations.isEmpty { Issue.record("first dialog never appeared") }
+        if dialogs.continuations.isEmpty {
+            Issue.record("first dialog never appeared")
+            return
+        }
         let t2 = Task { await model.startTapped() }
-        for _ in 0..<20 { await Task.yield() }
+        var more = 0
+        while dialogs.asked.count < 2, more < 200 {
+            await Task.yield()
+            more += 1
+        }
         #expect(dialogs.asked.count == 1)
         while !dialogs.continuations.isEmpty { dialogs.continuations.removeFirst().resume(returning: .secondary) }
         await t1.value
