@@ -38,7 +38,7 @@ public final class AudioNormalizer {
         return out
     }
 
-    private func resample(_ stereo: [[Float]], from rate: Double) throws -> [Float] {
+    func resample(_ stereo: [[Float]], from rate: Double) throws -> [Float] {
         guard let inFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: false),
               let outFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.sampleRate, channels: 2, interleaved: false)
         else { throw NormalizeError.convertFailed }
@@ -47,7 +47,7 @@ public final class AudioNormalizer {
             converterRate = rate
         }
         guard let converter else { throw NormalizeError.convertFailed }
-        let frames = stereo[0].count
+        let frames = min(stereo[0].count, stereo[1].count)
         guard frames > 0 else { return [] }
         guard let input = AVAudioPCMBuffer(pcmFormat: inFmt, frameCapacity: AVAudioFrameCount(frames)) else { throw NormalizeError.convertFailed }
         input.frameLength = AVAudioFrameCount(frames)

@@ -54,8 +54,8 @@ import Testing
     }
 
     @Test func emptyBuffersThrowInsteadOfTrapping() {
-        #expect(throws: PCMError.self) { try AudioBufferFactory.silence(format: .canonical, start: .zero, frames: 0) }
-        #expect(throws: PCMError.self) { try AudioBufferFactory.make(format: .canonical, start: .zero, interleaved: []) }
-        #expect(throws: PCMError.self) { try AudioBufferFactory.make(format: .canonical, start: .zero, frames: 0) { _, _ in 0 } }
+        #expect(throws: PCMError.empty) { try AudioBufferFactory.silence(format: .canonical, start: .zero, frames: 0) }
+        #expect(throws: PCMError.empty) { try AudioBufferFactory.make(format: .canonical, start: .zero, interleaved: []) }
+        #expect(throws: PCMError.empty) { try AudioBufferFactory.make(format: .canonical, start: .zero, frames: 0) { _, _ in 0 } }
     }
 }

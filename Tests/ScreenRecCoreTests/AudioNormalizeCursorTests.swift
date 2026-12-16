@@ -23,6 +23,14 @@ import Testing
         #expect(AudioNormalizer.interleave([[1, 2], []]) == [])
     }
 
+    @Test func unequalPlanesDoNotCrashResample() throws {
+        let n = AudioNormalizer()
+        #expect(try n.resample([[0.1, 0.2, 0.3], []], from: 24_000) == [])
+        let out = try n.resample([[Float](repeating: 0.1, count: 2_400), [Float](repeating: 0.1, count: 1_200)], from: 24_000)
+        #expect(out.count > 0 && out.count % 2 == 0)
+        #expect(out.count / 2 < 2_700)
+    }
+
     @Test func resamplerKeepsStateAcrossBuffers() throws {
         let normalizer = AudioNormalizer()
         var left: [Float] = []
