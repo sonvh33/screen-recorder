@@ -28,39 +28,71 @@ public struct Finalizer: Finalizing {
 
     public func run(input: URL, plan: [OutputFile], lenient: Bool, progress: @escaping (Int, Double) -> Void) async throws -> [SavedFile] {
         let report = SerialProgress(progress)
+        let created = CreatedFiles()
         do {
             var saved = [SavedFile?](repeating: nil, count: plan.count)
             for (i, file) in plan.enumerated() where file.kind == .mp4 {
-                saved[i] = try await Self.make(file, index: i, input: input, lenient: lenient, report: report)
+                saved[i] = try await Self.make(file, index: i, input: input, lenient: lenient, report: report, created: created)
             }
             let mp3s = plan.enumerated().filter { $0.element.kind != .mp4 }
             try await withThrowingTaskGroup(of: (Int, SavedFile).self) { group in
                 for (i, file) in mp3s {
-                    group.addTask { (i, try await Self.make(file, index: i, input: input, lenient: lenient, report: report)) }
+                    group.addTask { (i, try await Self.make(file, index: i, input: input, lenient: lenient, report: report, created: created)) }
                 }
                 for try await (i, file) in group { saved[i] = file }
             }
             return saved.compactMap { $0 }
         } catch {
             // BR-16: không để lại file dở. File trung gian vẫn còn để thử lại bằng khôi phục.
-            for f in plan { try? FileManager.default.removeItem(at: f.url) }
+            // Chỉ xóa file tạm và những file chính lần chạy này đã tạo, không đụng file trùng tên có sẵn.
+            for f in plan { try? FileManager.default.removeItem(at: Self.partialURL(for: f.url)) }
+            for url in created.urls { try? FileManager.default.removeItem(at: url) }
             throw FinalizeError(underlying: error)
         }
     }
 
-    static func make(_ file: OutputFile, index i: Int, input: URL, lenient: Bool, report: SerialProgress) async throws -> SavedFile {
+    /// M8: tên tạm ẩn trong cùng thư mục, ví dụ ".ScreenRec 2026-12-16 09-12-00.partial.mp4".
+    /// Cùng ổ nên đổi tên là tức thì, và Finder không thấy file dở.
+    static func partialURL(for url: URL) -> URL {
+        let name = "." + url.deletingPathExtension().lastPathComponent + ".partial"
+        return url.deletingLastPathComponent().appendingPathComponent(name).appendingPathExtension(url.pathExtension)
+    }
+
+    static func make(_ file: OutputFile, index i: Int, input: URL, lenient: Bool, report: SerialProgress,
+                     created: CreatedFiles) async throws -> SavedFile {
         let step = ProgressThrottle { report(i, $0) }
         step(0)
+        let partial = partialURL(for: file.url)
         switch file.kind {
         case .mp4:
-            try await Mp4Composer.compose(input: input, output: file.url, lenient: lenient) { step(min($0, 0.999)) }
+            try await Mp4Composer.compose(input: input, output: partial, lenient: lenient) { step(min($0, 0.999)) }
         case .mp3Mix, .mp3System, .mp3Mic:
             try await Mp3Exporter.export(input: input, trackIndices: file.kind.audioTracks ?? [0],
-                                         output: file.url, lenient: lenient) { step(min($0, 0.999)) }
+                                         output: partial, lenient: lenient) { step(min($0, 0.999)) }
         }
+        try FileManager.default.moveItem(at: partial, to: file.url)
+        created.add(file.url)
         let size = (try? FileManager.default.attributesOfItem(atPath: file.url.path)[.size] as? NSNumber)?.int64Value ?? 0
         step(1)
         return SavedFile(kind: file.kind, url: file.url, bytes: size)
+    }
+}
+
+/// Các file chính đã đổi tên xong, để dọn khi một bước khác lỗi.
+final class CreatedFiles: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [URL] = []
+
+    func add(_ url: URL) {
+        lock.lock()
+        list.append(url)
+        lock.unlock()
+    }
+
+    var urls: [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        return list
     }
 }
 

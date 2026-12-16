@@ -38,6 +38,32 @@ struct FinalizerTests {
         #expect(Synthetic.power(micOnly, freq: 880) > 100 * Synthetic.power(micOnly, freq: 440))
     }
 
+    /// M8: mỗi file được ghi dưới tên tạm ẩn trong cùng thư mục rồi mới đổi sang tên thật khi xong.
+    @Test func outputsAppearUnderFinalNameOnlyWhenComplete() async throws {
+        let dir = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mov = dir.appendingPathComponent("capture.mov")
+        try await Synthetic.writeIntermediate(to: mov, seconds: 2)
+        let plan = OutputPlan.make(baseName: "ScreenRec P", folder: dir, exportMp3: true, hasMic: true)
+        var earlyFinal: [String] = []
+        var sawPartial = false
+        _ = try await Finalizer().run(input: mov, plan: plan, lenient: false) { i, f in
+            if f > 0 && f < 1 && FileManager.default.fileExists(atPath: plan[i].url.path) { earlyFinal.append(plan[i].url.lastPathComponent) }
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+            if names.contains(where: { $0.hasPrefix(".ScreenRec P") && $0.contains(".partial.") }) { sawPartial = true }
+        }
+        #expect(earlyFinal.isEmpty)
+        #expect(sawPartial)
+        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(!names.contains { $0.contains(".partial") })
+        for f in plan { #expect(FileManager.default.fileExists(atPath: f.url.path)) }
+    }
+
+    @Test func partialNameIsHiddenInSameFolder() {
+        let url = URL(fileURLWithPath: "/tmp/rec/ScreenRec 2026-12-16 09-12-00 - tieng-mic.mp3")
+        #expect(Finalizer.partialURL(for: url).path == "/tmp/rec/.ScreenRec 2026-12-16 09-12-00 - tieng-mic.partial.mp3")
+    }
+
     @Test func withoutMicOnlyMp4AndSystemMp3() async throws {
         let dir = try makeFolder()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -58,6 +84,8 @@ struct FinalizerTests {
             _ = try await Finalizer().run(input: garbage, plan: plan, lenient: false) { _, _ in }
         }
         for f in plan { #expect(!FileManager.default.fileExists(atPath: f.url.path)) }
+        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(!names.contains { $0.contains(".partial") })
     }
 
     @Test func recoversTruncatedIntermediate() async throws {
