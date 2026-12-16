@@ -388,3 +388,49 @@ import Testing
         #expect(h.model.phase == .saved)
     }
 }
+
+/// M2: câu báo khi stream hoặc writer tự dừng.
+@MainActor
+@Suite struct AppModelStopReasonTests {
+    func until(_ cond: @MainActor () -> Bool) async {
+        for _ in 0..<500 where !cond() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    func recording(_ h: Harness) async {
+        await h.model.launch()
+        await h.model.startTapped()
+        #expect(h.model.phase == .recording)
+        h.advance(5)
+    }
+
+    @Test func failureWithLowDiskSaysDiskFull() async {
+        let h = makeHarness()
+        await recording(h)
+        h.disk.realBytes = 1_900_000_000
+        h.session?.onStop?(.failed("writer"))
+        await until { h.model.phase == .saved }
+        #expect(h.model.toast == "Ổ đĩa sắp đầy nên ScreenRec đã dừng ghi và lưu phần đã ghi.")
+    }
+
+    @Test func genericFailureSaysInterrupted() async {
+        let h = makeHarness()
+        await recording(h)
+        h.session?.onStop?(.failed("engine"))
+        await until { h.model.phase == .saved }
+        #expect(h.model.toast == "Ghi bị gián đoạn nên ScreenRec đã dừng và lưu phần đã ghi.")
+    }
+
+    @Test func failureAfterWindowClosedSaysWindowClosed() async {
+        let h = makeHarness()
+        await h.model.launch()
+        h.model.sourceKind = .window
+        await h.model.refreshWindows()
+        h.model.selectWindow(zoomWindow)
+        await h.model.startTapped()
+        h.advance(5)
+        h.sources.existingWindows = []
+        h.session?.onStop?(.failed("window gone"))
+        await until { h.model.phase == .saved }
+        #expect(h.model.toast == "Cửa sổ đang ghi đã đóng nên ScreenRec đã dừng và lưu phần đã ghi.")
+    }
+}

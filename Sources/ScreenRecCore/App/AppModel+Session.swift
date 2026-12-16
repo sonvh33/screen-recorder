@@ -115,8 +115,35 @@ extension AppModel {
 
     func handleCaptureStop(_ reason: CaptureStopReason) async {
         guard isRecording else { return }
-        showToast(recordingTarget?.isWindow == true ? Msg.windowClosed : Msg.displayGone)
+        let target = recordingTarget
+        let sourceMessage = target?.isWindow == true ? Msg.windowClosed : Msg.displayGone
+        let message: String
+        switch reason {
+        case .sourceGone:
+            message = sourceMessage
+        case .failed:
+            // M2: writer hoặc stream hỏng. Ổ gần đầy thì nói rõ, nguồn đã mất thì giữ câu của nguồn, còn lại là câu chung.
+            if let free = env.disk.realFreeBytes(at: saveFolder), DiskMath.needsConfirm(freeBytes: free) {
+                message = Msg.diskFull
+            } else if await sourceIsMissing(target) {
+                message = sourceMessage
+            } else {
+                message = Msg.recordingInterrupted
+            }
+        }
+        guard isRecording else { return }
+        showToast(message)
         await stopAndFinalize()
+    }
+
+    private func sourceIsMissing(_ target: CaptureTarget?) async -> Bool {
+        switch target {
+        case let .window(id)?: return !(await env.sources.windowExists(id))
+        case let .display(id)?:
+            guard let list = try? await env.sources.displays() else { return false }
+            return !list.contains { $0.id == id }
+        case nil: return false
+        }
     }
 
     public func checkIncidents() async {

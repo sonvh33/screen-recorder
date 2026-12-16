@@ -19,6 +19,8 @@ public enum Msg {
     public static let displayGone = "Màn hình đang ghi đã bị ngắt nên ScreenRec đã dừng và lưu phần đã ghi."
     public static let micLost = "Micro vừa bị ngắt. Video vẫn đang ghi, tiếng mic từ lúc này sẽ im lặng."
     public static let diskFull = "Ổ đĩa sắp đầy nên ScreenRec đã dừng ghi và lưu phần đã ghi."
+    /// M2: stream hoặc writer hỏng giữa chừng vì lý do khác.
+    public static let recordingInterrupted = "Ghi bị gián đoạn nên ScreenRec đã dừng và lưu phần đã ghi."
 
     public static let micRecording = "Mic: đang thu tiếng"
     public static let micMuted = "Mic: đã tắt tiếng"
