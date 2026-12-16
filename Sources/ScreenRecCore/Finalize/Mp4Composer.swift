@@ -58,30 +58,38 @@ public enum Mp4Composer {
         progress(1)
     }
 
+    /// Đẩy buffer vào `input` tới khi hết dữ liệu hoặc writer hỏng. Trả về đúng một lần.
+    /// requestMediaDataWhenReady không gọi lại nữa nếu writer hỏng lúc input đang chờ, nên có thêm một
+    /// watchdog cùng hàng đợi hỏi `writer.status` mỗi 0,5 giây (I3).
     static func pump(_ input: AVAssetWriterInput, writer: AVAssetWriter, next: @escaping () -> CMSampleBuffer?, queue: DispatchQueue,
+                     watchdogInterval: DispatchTimeInterval = .milliseconds(500),
                      onTime: @escaping (Double) -> Void) async {
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            // Mọi biến dưới đây chỉ được đụng tới trên `queue` (cả khối cấp dữ liệu và watchdog đều chạy ở đó).
             var finished = false
+            let watchdog = DispatchSource.makeTimerSource(queue: queue)
+            func finish() {
+                guard !finished else { return }
+                finished = true
+                watchdog.cancel()
+                input.markAsFinished()
+                cont.resume()
+            }
+            watchdog.schedule(deadline: .now() + watchdogInterval, repeating: watchdogInterval)
+            watchdog.setEventHandler {
+                if writer.status == .failed || writer.status == .cancelled { finish() }
+            }
+            watchdog.resume()
             input.requestMediaDataWhenReady(on: queue) {
                 guard !finished else { return }
                 while input.isReadyForMoreMediaData {
-                    if writer.status == .failed {
-                        finished = true
-                        input.markAsFinished()
-                        cont.resume()
-                        return
-                    }
-                    guard let sb = next() else {
-                        finished = true
-                        input.markAsFinished()
-                        cont.resume()
+                    guard writer.status == .writing, let sb = next() else {
+                        finish()
                         return
                     }
                     onTime(CMSampleBufferGetPresentationTimeStamp(sb).seconds)
                     if !input.append(sb) {
-                        finished = true
-                        input.markAsFinished()
-                        cont.resume()
+                        finish()
                         return
                     }
                 }

@@ -86,3 +86,43 @@ struct Mp4ComposerTests {
         #expect(Synthetic.rms(left[0..<left.count]) < 0.001)
     }
 }
+
+/// I3: writer hỏng trong lúc một input đang chờ (không sẵn sàng) thì pump vẫn phải trả về, không treo mãi.
+@Suite struct Mp4PumpWatchdogTests {
+    final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+        func set() { lock.lock(); value = true; lock.unlock() }
+        var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+    }
+
+    @Test func pumpReturnsWhenWriterDiesWhileInputIsNotReady() async throws {
+        let out = Synthetic.tempURL("m4a")
+        defer { try? FileManager.default.removeItem(at: out) }
+        let writer = try AVAssetWriter(outputURL: out, fileType: .m4a)
+        let fed = AVAssetWriterInput(mediaType: .audio, outputSettings: IntermediateWriter.aacSettings())
+        let starved = AVAssetWriterInput(mediaType: .audio, outputSettings: IntermediateWriter.aacSettings())
+        fed.expectsMediaDataInRealTime = false
+        starved.expectsMediaDataInRealTime = false
+        writer.add(fed)
+        writer.add(starved)
+        #expect(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+
+        // `starved` không bao giờ có dữ liệu nên writer ngừng nhận `fed` để chờ xen kẽ.
+        let silence = SilenceSource(duration: 600)
+        let done = Flag()
+        Task.detached {
+            await Mp4Composer.pump(fed, writer: writer, next: { silence.next() }, queue: DispatchQueue(label: "test.pump")) { _ in }
+            done.set()
+        }
+        for _ in 0..<200 where fed.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!fed.isReadyForMoreMediaData)
+        #expect(!done.isSet)
+
+        writer.cancelWriting()
+        for _ in 0..<300 where !done.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(done.isSet, "pump treo sau khi writer hỏng")
+    }
+}
