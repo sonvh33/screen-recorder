@@ -23,7 +23,7 @@ public enum PCMReader {
     /// gọi `body` với từng khối Float32 stereo xen kẽ 48 kHz.
     public static func read(url: URL, trackIndices: [Int]?, lenient: Bool = false,
                             progress report: @escaping (Double) -> Void = { _ in },
-                            body: (UnsafeBufferPointer<Float>) throws -> Void) async throws {
+                            body: @escaping (UnsafeBufferPointer<Float>) throws -> Void) async throws {
         let progress = ProgressThrottle(report)
         progress(0)
         let asset = AVURLAsset(url: url)
@@ -39,25 +39,25 @@ public enum PCMReader {
         guard reader.startReading() else { throw MediaError.read(reader.error) }
         // copyNextSampleBuffer chặn luồng tới khi có dữ liệu. Không được chặn trên cooperative pool của Swift:
         // vài lần đọc song song (các mp3, I8) chiếm hết pool và AVAssetReader kẹt vĩnh viễn. Nên đọc trên luồng GCD.
-        try await withoutActuallyEscaping(body) { body in
-            try await offCooperativePool {
-                var scratch: [Float] = []
-                var readAny = false
-                while let sb = output.copyNextSampleBuffer() {
-                    guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
-                    let bytes = CMBlockBufferGetDataLength(block)
-                    let count = bytes / MemoryLayout<Float>.size
-                    if scratch.count < count { scratch = [Float](repeating: 0, count: count) }
-                    let st = scratch.withUnsafeMutableBytes { raw in
-                        CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: raw.baseAddress!)
-                    }
-                    guard st == kCMBlockBufferNoErr else { throw MediaError.read(nil) }
-                    try scratch.withUnsafeBufferPointer { try body(UnsafeBufferPointer(rebasing: $0[0..<count])) }
-                    readAny = true
-                    if duration > 0 { progress(min(1, CMSampleBufferGetPresentationTimeStamp(sb).seconds / duration)) }
+        // `body` phải là @escaping thật: khối GCD còn giữ nó sau khi continuation resume, nên
+        // withoutActuallyEscaping sẽ trap ở bản release (C1).
+        try await offCooperativePool {
+            var scratch: [Float] = []
+            var readAny = false
+            while let sb = output.copyNextSampleBuffer() {
+                guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
+                let bytes = CMBlockBufferGetDataLength(block)
+                let count = bytes / MemoryLayout<Float>.size
+                if scratch.count < count { scratch = [Float](repeating: 0, count: count) }
+                let st = scratch.withUnsafeMutableBytes { raw in
+                    CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: raw.baseAddress!)
                 }
-                if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
+                guard st == kCMBlockBufferNoErr else { throw MediaError.read(nil) }
+                try scratch.withUnsafeBufferPointer { try body(UnsafeBufferPointer(rebasing: $0[0..<count])) }
+                readAny = true
+                if duration > 0 { progress(min(1, CMSampleBufferGetPresentationTimeStamp(sb).seconds / duration)) }
             }
+            if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
         }
         progress(1)
     }
