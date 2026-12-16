@@ -17,6 +17,9 @@ extension Color {
     static let srSecondaryText = adaptive(light: NSColor(srgbRed: 0x6E / 255, green: 0x6E / 255, blue: 0x73 / 255, alpha: 1),
                                           dark: NSColor(srgbRed: 0xA1 / 255, green: 0xA1 / 255, blue: 0xA6 / 255, alpha: 1))
 
+    /// Liên kết (NFR-07): --w-btn-accent của prototype (#0063d1, đo 5,67:1 trên nền sáng), nền tối dùng màu liên kết của hệ thống.
+    static let srLink = adaptive(light: NSColor(srgbRed: 0, green: 0x63 / 255, blue: 0xD1 / 255, alpha: 1), dark: .linkColor)
+
     private static func adaptive(light: NSColor, dark: NSColor) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
@@ -67,6 +70,24 @@ struct ErrorLine: View {
     }
 }
 
+/// Nút dạng liên kết với màu srLink đủ tương phản (M11). Kiểu .link của hệ thống dùng màu nhấn mặc định, nhạt hơn trên nền sáng.
+struct SRLinkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Color.srLink)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+            .accessibilityAddTraits(.isLink)
+    }
+}
+
+extension ButtonStyle where Self == SRLinkButtonStyle {
+    static var srLink: SRLinkButtonStyle { SRLinkButtonStyle() }
+}
+
 /// Đường dẫn rút gọn ~, cắt giữa, rê chuột hiện đầy đủ.
 struct PathLink: View {
     let url: URL
@@ -76,7 +97,7 @@ struct PathLink: View {
         let text = Text(Format.displayPath(url)).lineLimit(1).truncationMode(.middle)
         Group {
             if let action {
-                Button(action: action) { text }.buttonStyle(.link)
+                Button(action: action) { text }.buttonStyle(.srLink)
             } else {
                 text
             }

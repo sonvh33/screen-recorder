@@ -51,7 +51,7 @@ struct MainFormView: View {
                 .disabled(!model.micToggleEnabled)
                 if model.micPermission == .denied {
                     Button(Msg.micPermissionMissing) { model.openMicSettings() }
-                        .buttonStyle(.link)
+                        .buttonStyle(.srLink)
                         .font(.caption)
                 }
                 if model.micSwitchOn {
