@@ -162,6 +162,8 @@ public final class IntermediateWriter {
             droppedBuffers += 1
             return false
         }
+        let end = CMSampleBufferGetPresentationTimeStamp(sb) + CMSampleBufferGetDuration(sb)
+        if end.isNumeric { extendEnd(end) }
         return true
     }
 

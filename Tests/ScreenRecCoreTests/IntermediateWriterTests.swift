@@ -46,4 +46,38 @@ struct IntermediateWriterTests {
         #expect(writer.droppedBuffers == 0)
         #expect(writer.lastVideoTime.map { abs($0 - 29.0 / 30) < 0.001 } == true)
     }
+
+    /// Đường ghi thật của RecordingSession: thời gian thực, màn hình tĩnh (hết video sau 1 giây) mà tiếng vẫn chạy.
+    @Test func realTimeStaticScreenKeepsAudio() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try IntermediateWriter(config: WriterConfig(url: url, width: 320, height: 240, fps: 30, videoBitrate: 500_000,
+                                                                 hasMic: true, fragmentSeconds: 1, realTime: true))
+        try writer.start()
+        let chunk = 1_600
+        for i in 0..<90 {
+            let t = Double(i) / 30
+            if t < 1.0 {
+                writer.appendVideo(Synthetic.videoFrame(pts: CMTime(value: CMTimeValue(i), timescale: 30), shade: UInt8(i)), at: t)
+                writer.fillAudio(to: t - 0.5, ifBehindBy: 0.5)
+            }
+            writer.appendAudio(Synthetic.sine(440, startFrame: i * chunk, frames: chunk), track: .system, at: t)
+            writer.appendAudio(Synthetic.sine(880, startFrame: i * chunk, frames: chunk), track: .mic, at: t)
+            try await Task.sleep(for: .milliseconds(33))
+        }
+        try await writer.finish()
+        print("REALTIME droppedBuffers", writer.droppedBuffers)
+        #expect(writer.droppedBuffers == 0)
+        let asset = AVURLAsset(url: url)
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        #expect(audio.count == 2)
+        for track in audio {
+            let d = try await track.load(.timeRange).duration.seconds
+            print("REALTIME audio duration", d)
+            #expect(d > 2.9)
+        }
+        let total = try await asset.load(.duration).seconds
+        print("REALTIME asset duration", total)
+        #expect(total > 2.9)
+    }
 }

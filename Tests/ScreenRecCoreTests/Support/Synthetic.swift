@@ -42,9 +42,10 @@ enum Synthetic {
         let chunk = 1_600 // 48000 / 30
         let total = Int(seconds * 30)
         // Ghi không theo thời gian thực: AVAssetWriter chỉ nhận thêm video khi tiếng đã đi trước video hơn nửa giây
-        // (đo được: lead 15 khung vẫn nghẽn, 30 khung thì chạy). Đẩy tiếng sớm 1 giây, phần tiếng dư sau cuối video bị endSession cắt.
+        // (đo được: lead 15 khung vẫn nghẽn, 30 khung thì chạy). Đẩy tiếng sớm 1 giây, nhưng không bao giờ quá `seconds`.
         let lead = 30
         func appendAudio(_ j: Int) {
+            guard j < total else { return }
             let t = Double(j) / 30
             if systemUntil.map({ t < $0 }) ?? true {
                 writer.appendAudio(sine(440, startFrame: j * chunk, frames: chunk), track: .system, at: t, wait: true)
@@ -58,8 +59,9 @@ enum Synthetic {
         for i in 0..<total {
             let t = Double(i) / 30
             appendAudio(i + lead)
-            writer.appendVideo(videoFrame(pts: CMTime(value: CMTimeValue(i), timescale: 30), shade: UInt8(i % 255)), at: t, wait: true)
-            writer.fillAudio(to: t + Double(lead) / 30, ifBehindBy: 0, wait: true)
+            writer.appendVideo(videoFrame(pts: CMTime(value: CMTimeValue(i), timescale: 30), shade: UInt8(i % 255)), at: t,
+                              wait: i + lead < total) // đoạn cuối tiếng không còn đi trước nên video sẽ nghẽn: không chờ, chấp nhận rơi
+            writer.fillAudio(to: min(t + Double(lead) / 30, seconds), ifBehindBy: 0, wait: true)
             if let s = snapshot, i == Int(s.at * 30) {
                 try await Task.sleep(for: .milliseconds(800))
                 try FileManager.default.copyItem(at: url, to: s.url)
