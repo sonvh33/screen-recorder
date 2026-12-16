@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScreenRec · Prototype và UI Description</title>
+<style>
+  /* ---------- Document tokens (trang tài liệu) ---------- */
+  :root {
+    --ink: #1a1a1a;
+    --ink-soft: #555;
+    --muted: #8a877f;
+    --paper: #fafaf7;
+    --card: #ffffff;
+    --line: #d8d6cf;
+    --line-soft: #ebe9e2;
+    --coral: #D85A30;
+    --blue: #185FA5;
+    --flash: #fff3c4;
+    --err-ink: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    margin: 0;
+    padding: 40px 48px 80px;
+    line-height: 1.55;
+    font-size: 14px;
+  }
+  @media (max-width: 760px) { body { padding: 24px 16px 60px; } }
+  h1 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 30px; margin: 0 0 8px; letter-spacing: -0.5px; }
+  h2 { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 22px; margin: 48px 0 12px; letter-spacing: -0.3px; }
+  h3 { font-size: 15px; font-weight: 600; margin: 28px 0 10px; }
+  p.lead { color: var(--ink-soft); margin: 0 0 20px; }
+  code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; background: #f1efe8; padding: 1px 5px; border-radius: 4px; }
+
+  .ov { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .ov div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .ov b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+
+  .legend { display: flex; gap: 18px; margin: 12px 0 16px; font-size: 12px; color: var(--ink-soft); flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  .mock-area { display: grid; grid-template-columns: 250px 1fr; gap: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  @media (max-width: 960px) { .mock-area { grid-template-columns: 1fr; } }
+  .switcher h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .switcher button { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+  .switcher button:hover { background: #f4f2ec; }
+  .switcher button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .switcher button.on { background: #e8f0f8; border-color: #c6d8ea; color: var(--blue); font-weight: 600; }
+  .switcher .grp { margin: 14px 0 4px; font-size: 11px; color: var(--muted); }
+  .switcher .hint { margin-top: 16px; font-size: 12px; color: var(--ink-soft); background: #f6f5f0; border-radius: 8px; padding: 10px; }
+  .theme-toggle { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 4px; }
+  .theme-toggle button { flex: 1; text-align: center; border: none; border-radius: 0; padding: 6px; }
+  .theme-toggle button.on { background: #e8f0f8; color: var(--blue); font-weight: 600; border: none; }
+
+  .stage { display: flex; justify-content: center; align-items: flex-start; padding: 28px 16px 36px; border-radius: 10px; min-height: 720px; background: linear-gradient(160deg, #dfe4ea 0%, #c9d1db 55%, #b9c3cf 100%); transition: background .25s; }
+  .stage.dark { background: linear-gradient(160deg, #2b3038 0%, #1d2127 60%, #15181c 100%); }
+
+  /* ---------- App window tokens (theo macOS) ---------- */
+  .win {
+    --w-bg: #f2f2f4;
+    --w-group: #ffffff;
+    --w-sep: rgba(0,0,0,.08);
+    --w-label: #1d1d1f;
+    --w-label2: #6e6e73;
+    --w-label3: #a1a1a6;
+    --w-accent: #007aff;
+    --w-accent-tint: rgba(0,122,255,.12);
+    --w-red: #d12f33;
+    --w-btn-accent: #0063d1;
+    --w-btn-red: #d12f33;
+    --w-red-tint: rgba(229,56,59,.10);
+    --w-orange: #9a5a00;
+    --w-orange-tint: rgba(255,159,10,.14);
+    --w-green: #1d7533;
+    --w-green-tint: rgba(52,199,89,.14);
+    --w-control: #ffffff;
+    --w-control-line: rgba(0,0,0,.14);
+    --w-track: #e3e3e8;
+    --w-shadow: 0 24px 60px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.25);
+    --w-focus: 0 0 0 3px rgba(0,122,255,.45);
+    width: 420px; max-width: 100%;
+    background: var(--w-bg); color: var(--w-label);
+    border-radius: 16px; box-shadow: var(--w-shadow);
+    font-size: 13px; line-height: 1.4; position: relative;
+    transition: background .25s, color .25s;
+  }
+  .win.dark {
+    --w-bg: #1f1f21;
+    --w-group: #2c2c2e;
+    --w-sep: rgba(255,255,255,.08);
+    --w-label: #f5f5f7;
+    --w-label2: #a1a1a6;
+    --w-label3: #6e6e73;
+    --w-accent: #0a84ff;
+    --w-accent-tint: rgba(10,132,255,.22);
+    --w-red: #ff5a52;
+    --w-btn-accent: #0a64d0;
+    --w-btn-red: #c4342f;
+    --w-red-tint: rgba(255,69,58,.16);
+    --w-orange: #ffb340;
+    --w-orange-tint: rgba(255,159,10,.18);
+    --w-green: #4cd964;
+    --w-green-tint: rgba(48,209,88,.18);
+    --w-control: #3a3a3c;
+    --w-control-line: rgba(255,255,255,.12);
+    --w-track: #48484a;
+    --w-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 0 .5px rgba(255,255,255,.12);
+  }
+  .titlebar { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; position: relative; }
+  .tl { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .tl.r { background: #ff5f57; } .tl.y { background: #febc2e; } .tl.g { background: #28c840; }
+  .titlebar .t { position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--w-label2); pointer-events: none; }
+  .wbody { padding: 4px 16px 18px; position: relative; min-height: 560px; }
+
+  .scr { display: none; }
+  .scr.show { display: block; animation: fade .18s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translateY(3px); } }
+  @media (prefers-reduced-motion: reduce) { .scr.show { animation: none; } * { transition: none !important; } }
+
+  /* grouped form */
+  .sec-h { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--w-label2); margin: 14px 4px 6px; }
+  .sec-h svg { width: 14px; height: 14px; }
+  .group { background: var(--w-group); border-radius: 10px; box-shadow: 0 0 0 .5px var(--w-sep); }
+  .grow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 12px; position: relative; }
+  .grow + .grow { border-top: .5px solid var(--w-sep); }
+  .grow.col { flex-direction: column; align-items: stretch; gap: 8px; }
+  .grow .k { font-weight: 500; }
+  .grow .sub { font-size: 11.5px; color: var(--w-label2); margin-top: 1px; }
+  .note-s { font-size: 11.5px; color: var(--w-label2); margin: 6px 4px 0; }
+  .fw { position: relative; }
+  .fw.inline { display: inline-flex; }
+  .fw.pr { padding-right: 16px; }
+  .grow > .fw.inline { padding-right: 18px; }
+  body.nobadge .grow > .fw.inline, body.nobadge .fw.pr { padding-right: 0; }
+
+  /* segmented */
+  .seg { display: flex; background: var(--w-track); border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border: none; background: transparent; color: var(--w-label); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .seg button svg { width: 15px; height: 15px; }
+  .seg button:hover:not(.sel) { background: rgba(127,127,127,.12); }
+  .seg button.sel { background: var(--w-control); box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 0 0 .5px var(--w-control-line); font-weight: 600; }
+  .seg button:focus-visible { outline: none; box-shadow: var(--w-focus); }
+
+  /* quality cards */
+  .qcards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .qcard { text-align: left; border: 1px solid var(--w-control-line); background: var(--w-control); color: var(--w-label); border-radius: 9px; padding: 9px 10px; font: inherit; cursor: pointer; }
+  .qcard b { display: block; font-size: 12.5px; }
+  .qcard span { font-size: 11px; color: var(--w-label2); }
+  .qcard:hover { border-color: var(--w-label3); }
+  .qcard.sel { border-color: var(--w-accent); box-shadow: 0 0 0 1px var(--w-accent); background: var(--w-accent-tint); }
+  .qcard:focus-visible { outline: none; box-shadow: var(--w-focus); }
+
+  /* popup / combo */
+  .popup { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 240px; border: none; background: var(--w-control); box-shadow: 0 0 0 .5px var(--w-control-line), 0 1px 1px rgba(0,0,0,.06); color: var(--w-label); border-radius: 6px; padding: 4px 8px 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .popup .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .popup .chev { margin-left: auto; width: 16px; height: 16px; border-radius: 4px; background: var(--w-accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; flex: none; }
+  .popup:focus-visible { outline: none; box-shadow: var(--w-focus); }
+  .popup.wide { max-width: none; width: 100%; padding: 7px 8px 7px 10px; }
+  .popup.ph .v { color: var(--w-label3); }
+  .popup.invalid { box-shadow: 0 0 0 1.5px var(--w-red); }
+  .field-err { display: none; color: var(--w-red); font-size: 11.5px; margin-top: 4px; }
+  .field-err.show { display: flex; gap: 4px; align-items: center; }
+  .menu { position: absolute; left: 12px; right: 12px; top: calc(100% - 4px); background: var(--w-group); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.25), 0 0 0 .5px var(--w-control-line); padding: 4px; z-index: 6; display: none; }
+  .menu.show { display: block; }
+  .menu input { width: 100%; border: none; border-bottom: .5px solid var(--w-sep); background: transparent; color: var(--w-label); padding: 6px 8px 8px; font: inherit; outline: none; }
+  .menu button { display: flex; width: 100%; gap: 8px; align-items: center; border: none; background: none; color: var(--w-label); text-align: left; padding: 6px 8px; border-radius: 5px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .menu button:hover, .menu button:focus-visible { background: var(--w-accent); color: #fff; outline: none; }
+  .menu .appi { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+
+  /* switch */
+  .switch { width: 34px; height: 20px; border-radius: 10px; background: var(--w-track); position: relative; cursor: pointer; flex: none; border: none; padding: 0; transition: background .15s; }
+  .switch::after { content: ''; width: 16px; height: 16px; border-radius: 50%; background: #fff; position: absolute; top: 2px; left: 2px; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .switch.on { background: var(--w-accent); }
+  .switch.on::after { left: 16px; }
+  .switch:focus-visible { outline: none; box-shadow: var(--w-focus); }
+  .switch:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; background: var(--w-control); box-shadow: 0 0 0 .5px var(--w-control-line), 0 1px 1px rgba(0,0,0,.06); color: var(--w-label); border-radius: 7px; padding: 5px 12px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .btn:hover { filter: brightness(.97); }
+  .win.dark .btn:hover { filter: brightness(1.15); }
+  .btn:active { transform: scale(.98); }
+  .btn:focus-visible { outline: none; box-shadow: var(--w-focus); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  .btn.primary { background: var(--w-btn-accent); color: #fff; box-shadow: none; }
+  .btn.danger { background: var(--w-btn-red); color: #fff; box-shadow: none; }
+  .btn.lg { width: 100%; padding: 10px 14px; font-size: 13.5px; font-weight: 600; border-radius: 9px; }
+  .btn .kbd { font-size: 11px; opacity: .75; font-weight: 500; margin-left: 4px; }
+  .btn.loading { pointer-events: none; opacity: .85; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; animation: rot .7s linear infinite; display: none; }
+  .btn.loading .spin { display: inline-block; }
+  .btn.loading .ico { display: none; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .linkp { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: var(--w-accent); background: none; border: none; padding: 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; min-width: 0; }
+  .linkp:hover { text-decoration: underline; }
+  .linkp:focus-visible { outline: none; box-shadow: var(--w-focus); border-radius: 3px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 600; }
+  .pill.ok { background: var(--w-green-tint); color: var(--w-green); }
+  .pill.no { background: var(--w-orange-tint); color: var(--w-orange); }
+  .pill.rec { background: var(--w-red-tint); color: var(--w-red); }
+  .pill.pause { background: var(--w-orange-tint); color: var(--w-orange); }
+
+  /* setup hero */
+  .hero { text-align: center; padding: 10px 0 6px; }
+  .appicon { width: 64px; height: 64px; border-radius: 15px; margin: 0 auto 10px; background: linear-gradient(160deg, #3a3a3e, #17171a); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(0,0,0,.25), inset 0 0 0 .5px rgba(255,255,255,.15); }
+  .appicon i { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff7b6e, #e5383b 60%, #b51f22); box-shadow: 0 0 0 4px rgba(255,255,255,.12); }
+  .hero h3 { margin: 0; font-size: 17px; font-weight: 700; }
+  .hero p { margin: 4px 0 0; color: var(--w-label2); font-size: 12.5px; }
+
+  /* recording */
+  .recpanel { text-align: center; padding: 18px 12px 16px; }
+  .timer { font-family: -apple-system, 'SF Pro Display', sans-serif; font-variant-numeric: tabular-nums; font-size: 44px; font-weight: 300; letter-spacing: -.5px; margin: 8px 0 4px; }
+  .recpanel.paused .timer { color: var(--w-label2); }
+  .recdot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .pill.rec .recdot { animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .pill.rec .recdot { animation: none; } }
+  .srcline { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--w-label2); }
+  .srcline svg { width: 14px; height: 14px; }
+  .ctrls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .ctrls .btn { padding: 10px; font-size: 13px; font-weight: 600; border-radius: 9px; }
+  .aud { display: flex; align-items: center; gap: 8px; }
+  .aud svg { width: 16px; height: 16px; color: var(--w-label2); flex: none; }
+
+  /* processing */
+  .proc { padding: 26px 8px 6px; }
+  .proc h3 { margin: 0 0 2px; font-size: 15px; }
+  .proc .s { color: var(--w-label2); font-size: 12px; }
+  .progress { height: 6px; background: var(--w-track); border-radius: 3px; overflow: hidden; margin: 16px 0 6px; }
+  .progress i { display: block; height: 100%; width: 100%; background: var(--w-accent); border-radius: 3px; transform: scaleX(0); transform-origin: left center; transition: transform .15s linear; }
+  .ptxt { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--w-label2); font-variant-numeric: tabular-nums; }
+  .steps { list-style: none; padding: 0; margin: 0; }
+  .steps li { display: flex; gap: 10px; align-items: center; padding: 9px 12px; color: var(--w-label2); }
+  .steps li + li { border-top: .5px solid var(--w-sep); }
+  .steps .ck { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; flex: none; }
+  .steps li.cur { color: var(--w-label); font-weight: 600; }
+  .steps li.cur .ck { border-color: var(--w-accent); border-top-color: transparent; animation: rot .8s linear infinite; }
+  .steps li.done { color: var(--w-label); }
+  .steps li.done .ck { background: var(--w-green); border-color: var(--w-green); color: #fff; }
+
+  /* saved */
+  .done-h { display: flex; gap: 12px; align-items: center; padding: 16px 4px 4px; }
+  .done-h .big { width: 40px; height: 40px; border-radius: 50%; background: var(--w-green-tint); color: var(--w-green); display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; }
+  .done-h b { display: block; font-size: 15px; }
+  .done-h span { color: var(--w-label2); font-size: 12px; }
+  .files li { display: flex; align-items: center; gap: 10px; }
+  .ftag { font-size: 9.5px; font-weight: 700; letter-spacing: .3px; border-radius: 4px; padding: 3px 0; width: 34px; text-align: center; flex: none; }
+  .ftag.v { background: var(--w-accent-tint); color: var(--w-accent); }
+  .ftag.a { background: var(--w-orange-tint); color: var(--w-orange); }
+  .files .fn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--w-label); background: none; border: none; text-align: left; font: inherit; padding: 0; cursor: pointer; }
+  .files .fn:hover { color: var(--w-accent); text-decoration: underline; }
+  .files .fn:focus-visible { outline: none; box-shadow: var(--w-focus); border-radius: 3px; }
+  .files .sz { color: var(--w-label2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+  /* overlays */
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,.18); border-radius: 0 0 16px 16px; display: none; align-items: flex-start; justify-content: center; padding-top: 64px; z-index: 8; }
+  .overlay.show { display: flex; animation: fade .15s ease-out; }
+  .alertbox { width: 270px; background: var(--w-group); border-radius: 14px; padding: 18px 16px 14px; box-shadow: 0 20px 50px rgba(0,0,0,.35), 0 0 0 .5px var(--w-control-line); text-align: center; position: relative; }
+  .alertbox .appicon { width: 52px; height: 52px; border-radius: 12px; margin-bottom: 10px; }
+  .alertbox .appicon i { width: 20px; height: 20px; }
+  .alertbox b { display: block; font-size: 13.5px; margin-bottom: 6px; }
+  .alertbox p { font-size: 11.5px; color: var(--w-label2); margin: 0 0 14px; line-height: 1.45; }
+  .alertbox .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .alertbox .acts .btn { padding: 6px; }
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 16px; background: var(--w-label); color: var(--w-bg); border-radius: 10px; padding: 10px 12px; font-size: 12px; display: none; gap: 8px; align-items: flex-start; z-index: 7; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .toast.show { display: flex; animation: fade .2s ease-out; }
+
+  /* badges */
+  .field-badge { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; color: #fff; font: 600 11px/20px -apple-system, sans-serif; text-align: center; z-index: 5; cursor: pointer; box-shadow: 0 0 0 2px #fff; }
+  .field-badge.input { background: var(--coral); }
+  .field-badge.action { background: var(--blue); }
+  .field-badge.flash { animation: pulse .9s 2; }
+  @keyframes pulse { 50% { transform: scale(1.5); } }
+  body.nobadge .field-badge { display: none; }
+
+  /* tables */
+  .table-wrapper { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.uid { min-width: 1700px; }
+  thead th { background: #f1efe8; text-align: left; padding: 11px 10px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-soft); border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; }
+  tbody td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  #uidBody tr[id] { cursor: pointer; transition: background .3s; }
+  tbody tr:hover { background: #fcfbf7; }
+  tbody tr.flash { background: var(--flash); }
+  tr.grp td { background: #f7f6f1; font-weight: 600; font-size: 12px; color: #333; }
+  .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; color: #fff; font-weight: 600; font-size: 12px; }
+  .badge-input { background: var(--coral); }
+  .badge-action { background: var(--blue); }
+  .field-name { font-weight: 600; white-space: nowrap; }
+  .na { color: #aaa; font-style: italic; }
+  .col-num { width: 50px; text-align: center; }
+  .col-name { min-width: 150px; } .col-narrow { min-width: 90px; } .col-mid { min-width: 140px; } .col-wide { min-width: 180px; } .col-xwide { min-width: 340px; }
+  .fb p { margin: 0 0 6px; } .fb p:last-child { margin: 0; }
+  .fb .l { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: .4px; margin-right: 4px; }
+  .msg { color: var(--err-ink); }
+  .br { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--blue); white-space: nowrap; }
+  .new { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: var(--coral); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+  .note { margin-top: 20px; padding: 14px 16px; background: #fbf7f2; border: 1px solid #eadfd3; border-radius: 8px; font-size: 13px; color: var(--ink-soft); }
+  .note.info { background: #f3f7fb; border-color: #d6e2ee; }
+  .note strong { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<!-- SVG icon set -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-display" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 13.5h5M8 11v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-window" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 5.5h13" stroke="currentColor" stroke-width="1.3"/><circle cx="3.6" cy="4" r=".6" fill="currentColor"/><circle cx="5.4" cy="4" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-video" viewBox="0 0 16 16"><rect x="1.5" y="4" width="9" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 7l4-2v6l-4-2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 16 16"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M10.5 5.5a3.5 3.5 0 010 5M12.3 3.8a6 6 0 010 8.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 7.5a5 5 0 0010 0M8 12.5v2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.5 4.5a1 1 0 011-1h3.2l1.5 1.5h6.3a1 1 0 011 1v6.5a1 1 0 01-1 1h-11a1 1 0 01-1-1z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 16 16"><path d="M3.5 2l9 5.2-3.9.9-1.9 3.6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6.5v3.2M8 11.6v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+</svg>
+
+<h1>ScreenRec · Prototype và UI Description</h1>
+<p class="lead">App ghi màn hình cho macOS 15 trở lên: ghi hình, tiếng hệ thống và tiếng mic (nếu bật). Bấm Dừng là có file mp4 (hình kèm tiếng trộn) và các file mp3 tách riêng. Cài từ GitHub bằng file dmg hoặc một lệnh Terminal. Prototype bấm được: thử Bắt đầu ghi, Tạm dừng, tắt mic, Dừng và lưu, đổi Sáng/Tối, hoặc dùng phím Tab để đi qua các control. Bấm badge số để nhảy tới dòng mô tả, bấm vào dòng để thấy badge trên mockup.</p>
+
+<h2>1. Overview</h2>
+<div class="ov">
+  <div><b>Goal</b>Ghi lại màn hình (cả màn hình hoặc một cửa sổ) cùng tiếng hệ thống và tiếng mic, lưu thành mp4 có tiếng trộn và các file mp3 tách riêng.</div>
+  <div><b>Actor</b>Người dùng Mac: ghi họp online, quay video hướng dẫn hoặc demo, quay bằng chứng test và bug.</div>
+  <div><b>Trigger</b>Người dùng bấm "Bắt đầu ghi" (hoặc phím Return) trong cửa sổ ScreenRec.</div>
+  <div><b>Pre-conditions</b>macOS 15 trở lên. Đã chọn thư mục lưu ở lần mở đầu. Đã cấp quyền Screen Recording (bắt buộc) và Microphone (khi bật mic).</div>
+  <div><b>Post-conditions</b>Thư mục lưu có file mp4 phát được ở mọi trình phát, kèm file mp3 nếu bật "Xuất thêm file mp3".</div>
+  <div><b>Out of scope (bản đầu)</b>Kéo chọn vùng ghi, phím tắt toàn cục, đếm ngược, webcam, thanh đo âm lượng, cắt sửa video, tự động cập nhật, thông báo của macOS khi lưu xong.</div>
+</div>
+
+<h3>Đầu ra của một lần ghi</h3>
+<div class="table-wrapper">
+<table>
+  <thead><tr><th>File</th><th>Tên file</th><th>Nội dung</th><th>Khi nào có</th></tr></thead>
+  <tbody>
+    <tr><td class="field-name">Video</td><td><code>ScreenRec 2026-12-16 14-30-05.mp4</code></td><td>Hình + một track tiếng là bản trộn tiếng hệ thống và tiếng mic. Mở bằng QuickTime, VLC, trình duyệt, iPhone đều nghe đủ tiếng. Không bao giờ là video câm <span class="br">[BR-11]</span></td><td>Luôn có</td></tr>
+    <tr><td class="field-name">mp3 trộn</td><td><code>ScreenRec 2026-12-16 14-30-05 - tieng-tron.mp3</code></td><td>Track 1: tiếng hệ thống trộn tiếng mic, giống tiếng trong mp4</td><td>Bật "Xuất thêm file mp3" và có ghi mic</td></tr>
+    <tr><td class="field-name">mp3 hệ thống</td><td><code>ScreenRec 2026-12-16 14-30-05 - tieng-he-thong.mp3</code></td><td>Track 2: chỉ tiếng phát ra từ máy (người khác nói trong cuộc họp, video, nhạc)</td><td>Bật "Xuất thêm file mp3"</td></tr>
+    <tr><td class="field-name">mp3 mic</td><td><code>ScreenRec 2026-12-16 14-30-05 - tieng-mic.mp3</code></td><td>Track 3: chỉ tiếng thu từ mic (tiếng người dùng). Đoạn tắt mic là im lặng</td><td>Bật "Xuất thêm file mp3" và có ghi mic</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>2. Mockup</h2>
+<div class="legend">
+  <div class="legend-item"><span class="dot" style="background: var(--coral);"></span> Input field (nhận dữ liệu, có giá trị được lưu)</div>
+  <div class="legend-item"><span class="dot" style="background: var(--blue);"></span> Action / Link / Static text / Thông báo</div>
+  <div class="legend-item"><span class="na">N/A</span> = không áp dụng</div>
+  <label><input type="checkbox" id="tglBadge" checked> Hiện badge</label>
+</div>
+
+<div class="mock-area">
+  <div class="switcher" id="switcher">
+    <h4>Giao diện</h4>
+    <div class="theme-toggle"><button data-theme="light" class="on">Sáng</button><button data-theme="dark">Tối</button></div>
+    <h4 style="margin-top:18px">Trạng thái màn hình</h4>
+    <div class="grp">Lần mở đầu</div>
+    <button data-go="setup">Cài đặt lần đầu</button>
+    <div class="grp">Màn chính</div>
+    <button data-go="idle-screen">Sẵn sàng · toàn màn hình</button>
+    <button data-go="idle-window">Sẵn sàng · một cửa sổ</button>
+    <button data-go="recording">Đang ghi</button>
+    <button data-go="paused">Tạm dừng</button>
+    <button data-go="processing">Đang tạo file</button>
+    <button data-go="saved">Đã lưu</button>
+    <div class="grp">Thông báo và lỗi</div>
+    <button data-go="no-perm">Thiếu quyền ghi màn hình</button>
+    <button data-go="low-disk">Ổ đĩa sắp đầy</button>
+    <button data-go="recover">Khôi phục bản ghi dở</button>
+    <button data-go="quit">Thoát khi đang ghi</button>
+    <button data-go="incident">Sự cố khi đang ghi</button>
+    <div class="hint">Mockup mô phỏng giao diện gốc của macOS (form chia nhóm như System Settings, tự theo chế độ Sáng/Tối của máy). Thử bấm Bắt đầu ghi ở chế độ "Một cửa sổ" khi chưa chọn cửa sổ để xem trạng thái lỗi.</div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="win" id="win" aria-label="Cửa sổ ScreenRec">
+      <div class="titlebar"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span><span class="t">ScreenRec</span></div>
+      <div class="wbody">
+
+        <!-- ============ SETUP ============ -->
+        <div class="scr" data-s="setup">
+          <div class="hero fw">
+            <div class="appicon"><i></i></div>
+            <h3>Chào mừng đến ScreenRec</h3>
+            <p>Thiết lập một lần, lần sau mở là ghi được ngay.</p>
+            <span class="field-badge action" data-b="1" style="right:60px;top:0">1</span>
+          </div>
+
+          <div class="sec-h"><svg><use href="#i-folder"/></svg>Thư mục tự động lưu bản ghi</div>
+          <div class="group">
+            <div class="grow">
+              <div class="fw pr" style="min-width:0;flex:1"><div class="linkp" id="setupPath" style="color:var(--w-label);cursor:default" title="~/Movies/ScreenRec">~/Movies/ScreenRec</div><span class="field-badge input" data-b="2">2</span></div>
+              <div class="fw inline"><button class="btn" onclick="pickFolder()">Chọn thư mục…</button><span class="field-badge action" data-b="3">3</span></div>
+            </div>
+          </div>
+          <div class="note-s">Mỗi lần bấm Dừng, file tự lưu vào đây. Đổi được sau trong màn chính.</div>
+
+          <div class="sec-h">Quyền cần cấp</div>
+          <div class="group">
+            <div class="grow">
+              <div class="fw pr"><div class="k">Ghi màn hình và âm thanh hệ thống</div><div class="sub" id="pScr"><span class="pill no">Chưa cấp · bắt buộc</span></div><span class="field-badge action" data-b="4">4</span></div>
+              <div class="fw inline"><button class="btn" id="bScr" onclick="grant('pScr','bScr')">Cấp quyền</button><span class="field-badge action" data-b="5">5</span></div>
+            </div>
+            <div class="grow">
+              <div class="fw pr"><div class="k">Micro</div><div class="sub" id="pMic"><span class="pill no">Chưa cấp · cần khi ghi tiếng mic</span></div><span class="field-badge action" data-b="6">6</span></div>
+              <div class="fw inline"><button class="btn" id="bMic" onclick="grant('pMic','bMic')">Cấp quyền</button><span class="field-badge action" data-b="7">7</span></div>
+            </div>
+          </div>
+
+          <div class="fw" style="margin-top:20px"><button class="btn primary lg" onclick="go('idle-screen')">Bắt đầu dùng</button><span class="field-badge action" data-b="8">8</span></div>
+        </div>
+
+        <!-- ============ IDLE ============ -->
+        <div class="scr" data-s="idle-screen idle-window low-disk no-perm recover">
+          <div class="sec-h"><svg><use href="#i-display"/></svg>Nguồn ghi</div>
+          <div class="group">
+            <div class="grow col fw">
+              <div class="seg" role="radiogroup" aria-label="Ghi gì" id="segSource">
+                <button role="radio" data-v="screen" onclick="go('idle-screen')"><svg><use href="#i-display"/></svg>Toàn màn hình</button>
+                <button role="radio" data-v="window" onclick="go('idle-window')"><svg><use href="#i-window"/></svg>Một cửa sổ</button>
+              </div>
+              <span class="field-badge input" data-b="9">9</span>
+            </div>
+            <div class="grow only-screen">
+              <span>Màn hình</span>
+              <div class="fw inline"><button class="popup"><span class="v">Màn hình tích hợp · 3024 × 1964</span><span class="chev">▾</span></button><span class="field-badge input" data-b="10">10</span></div>
+            </div>
+            <div class="grow col only-window" style="position:relative">
+              <div class="fw">
+                <button class="popup wide ph" id="winPick" onclick="toggleMenu()" aria-haspopup="listbox"><span class="v" id="winVal">Gõ tên app hoặc tiêu đề cửa sổ</span><span class="chev">▾</span></button>
+                <span class="field-badge input" data-b="11">11</span>
+              </div>
+              <div class="field-err" id="winErr"><svg width="13" height="13"><use href="#i-warn"/></svg>Chọn cửa sổ cần ghi.</div>
+              <div class="menu" id="winMenu" role="listbox">
+                <input placeholder="Lọc cửa sổ…" aria-label="Lọc cửa sổ" oninput="filterMenu(this.value)">
+                <button onclick="pickWin(this)"><span class="appi" style="background:#4285f4"></span>Google Chrome · Họp sprint review</button>
+                <button onclick="pickWin(this)"><span class="appi" style="background:#5b5fc7"></span>Microsoft Teams · Daily stand-up</button>
+                <button onclick="pickWin(this)"><span class="appi" style="background:#2d8cff"></span>Zoom · Phỏng vấn ứng viên</button>
+                <button onclick="pickWin(this)"><span class="appi" style="background:#1e1e1e"></span>Visual Studio Code · app.swift</button>
+                <button onclick="pickWin(this)"><span class="appi" style="background:#a259ff"></span>Figma · ScreenRec UI</button>
+              </div>
+            </div>
+          </div>
+          <div class="note-s only-screen">Ô Màn hình chỉ hiện khi máy có từ 2 màn hình trở lên.</div>
+
+          <div class="sec-h"><svg><use href="#i-video"/></svg>Hình</div>
+          <div class="group">
+            <div class="grow col fw">
+              <div class="qcards" role="radiogroup" aria-label="Chất lượng">
+                <button class="qcard sel" role="radio" aria-checked="true" onclick="selQ(this)"><b>Tiêu chuẩn</b><span>1080p · 30 fps · nhẹ, hợp họp dài</span></button>
+                <button class="qcard" role="radio" aria-checked="false" onclick="selQ(this)"><b>Nét</b><span>Độ phân giải gốc · 60 fps</span></button>
+              </div>
+              <span class="field-badge input" data-b="12">12</span>
+            </div>
+            <div class="grow">
+              <div class="aud"><svg><use href="#i-cursor"/></svg><span>Hiện con trỏ chuột</span></div>
+              <div class="fw inline"><button class="switch on" role="switch" aria-checked="true" aria-label="Hiện con trỏ chuột" onclick="tgl(this)"></button><span class="field-badge input" data-b="13">13</span></div>
+            </div>
+          </div>
+
+          <div class="sec-h"><svg><use href="#i-speaker"/></svg>Âm thanh</div>
+          <div class="group">
+            <div class="grow">
+              <div class="aud"><svg><use href="#i-speaker"/></svg><span>Âm thanh hệ thống</span></div>
+              <span class="pill ok">Luôn ghi</span>
+            </div>
+            <div class="grow">
+              <div class="aud"><svg><use href="#i-mic"/></svg><span>Ghi tiếng mic</span></div>
+              <div class="fw inline"><button class="switch on" id="swMic" role="switch" aria-checked="true" aria-label="Ghi tiếng mic" onclick="toggleMicIdle(this)"></button><span class="field-badge input" data-b="14">14</span></div>
+            </div>
+            <div class="grow" id="micPick">
+              <span style="padding-left:24px">Micro</span>
+              <div class="fw inline"><button class="popup"><span class="v">MacBook Pro Microphone (mặc định)</span><span class="chev">▾</span></button><span class="field-badge input" data-b="15">15</span></div>
+            </div>
+            <div class="grow">
+              <div><div>Xuất thêm file mp3</div><div class="sub">Tiếng trộn, tiếng hệ thống, tiếng mic</div></div>
+              <div class="fw inline"><button class="switch on" role="switch" aria-checked="true" aria-label="Xuất thêm file mp3" onclick="tgl(this)"></button><span class="field-badge input" data-b="16">16</span></div>
+            </div>
+          </div>
+
+          <div class="sec-h"><svg><use href="#i-folder"/></svg>Lưu vào</div>
+          <div class="group">
+            <div class="grow">
+              <div class="fw pr" style="min-width:0;flex:1;display:flex"><button class="linkp" id="mainPath" title="Mở trong Finder">~/Movies/ScreenRec</button><span class="field-badge action" data-b="17">17</span></div>
+              <div class="fw inline"><button class="btn" onclick="pickFolder()">Đổi…</button><span class="field-badge action" data-b="18">18</span></div>
+            </div>
+          </div>
+          <div class="note-s"><span class="fw inline pr">Còn 16 GB trống · khoảng 13 giờ ở mức Tiêu chuẩn<span class="field-badge action" data-b="19">19</span></span></div>
+
+          <div class="fw" style="margin-top:16px"><button class="btn danger lg" id="btnStart" onclick="startRec()"><span class="spin"></span><span class="ico recdot" style="width:10px;height:10px"></span>Bắt đầu ghi<span class="kbd">↩</span></button><span class="field-badge action" data-b="20">20</span></div>
+        </div>
+
+        <!-- ============ RECORDING / PAUSED ============ -->
+        <div class="scr" data-s="recording paused quit incident">
+          <div class="group fw" style="margin-top:10px">
+            <div class="recpanel" id="recpanel">
+              <span class="pill rec" id="recPill"><span class="recdot"></span><span id="recState">Đang ghi</span></span>
+              <div class="timer" id="timer" aria-live="off">00:00:00</div>
+            </div>
+            <span class="field-badge action" data-b="21">21</span>
+          </div>
+          <div class="fw" style="text-align:center;margin-top:8px">
+            <span class="srcline"><svg><use href="#i-display"/></svg>Màn hình tích hợp · Tiêu chuẩn · mp3 bật</span>
+            <span class="field-badge action" data-b="22" style="right:30px">22</span>
+          </div>
+
+          <div class="sec-h">Âm thanh</div>
+          <div class="group">
+            <div class="grow">
+              <div class="aud"><svg><use href="#i-speaker"/></svg><span>Âm thanh hệ thống</span></div>
+              <span class="pill ok">Đang ghi</span>
+            </div>
+            <div class="grow">
+              <div class="aud"><svg><use href="#i-mic"/></svg><div><div id="micLbl">Mic: đang thu tiếng</div><div class="sub">MacBook Pro Microphone</div></div></div>
+              <div class="fw inline"><button class="switch on" id="swMicRec" role="switch" aria-checked="true" aria-label="Tiếng mic" onclick="toggleMicRec(this)"></button><span class="field-badge input" data-b="14">14</span></div>
+            </div>
+          </div>
+
+          <div class="ctrls">
+            <div class="fw" style="display:flex"><button class="btn" id="btnPause" style="flex:1" onclick="togglePause()">❚❚&nbsp; Tạm dừng</button><span class="field-badge action" data-b="23">23</span></div>
+            <div class="fw" style="display:flex"><button class="btn danger" style="flex:1" onclick="stopRec()">■&nbsp; Dừng và lưu</button><span class="field-badge action" data-b="24">24</span></div>
+          </div>
+          <div class="note-s" style="text-align:center;margin-top:12px">Cửa sổ ScreenRec không xuất hiện trong video. Thu nhỏ cửa sổ thì vẫn ghi tiếp.</div>
+        </div>
+
+        <!-- ============ PROCESSING ============ -->
+        <div class="scr" data-s="processing">
+          <div class="proc fw">
+            <h3>Đang tạo file…</h3>
+            <div class="s">Bản ghi dài 00:42:10. Đừng tắt máy trong lúc này.</div>
+            <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i id="prog"></i></div>
+            <div class="ptxt"><span id="progStep">Tạo video mp4</span><span id="progTxt">0%</span></div>
+            <span class="field-badge action" data-b="25">25</span>
+          </div>
+          <div class="group" style="margin-top:14px">
+            <ul class="steps" id="steps">
+              <li><span class="ck"></span>Video mp4 kèm tiếng trộn</li>
+              <li><span class="ck"></span>tieng-tron.mp3</li>
+              <li><span class="ck"></span>tieng-he-thong.mp3</li>
+              <li><span class="ck"></span>tieng-mic.mp3</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- ============ SAVED ============ -->
+        <div class="scr" data-s="saved">
+          <div class="done-h fw"><div class="big">✓</div><div><b>Đã lưu bản ghi</b><span>Dài 00:42:10 · 4 file trong ~/Movies/ScreenRec</span></div><span class="field-badge action" data-b="26">26</span></div>
+          <div class="group fw" style="margin-top:12px">
+            <ul class="steps files">
+              <li><span class="ftag v">MP4</span><button class="fn">ScreenRec 2026-12-16 14-30-05.mp4</button><span class="sz">612 MB</span></li>
+              <li><span class="ftag a">MP3</span><button class="fn">… - tieng-tron.mp3</button><span class="sz">58 MB</span></li>
+              <li><span class="ftag a">MP3</span><button class="fn">… - tieng-he-thong.mp3</button><span class="sz">58 MB</span></li>
+              <li><span class="ftag a">MP3</span><button class="fn">… - tieng-mic.mp3</button><span class="sz">58 MB</span></li>
+            </ul>
+            <span class="field-badge action" data-b="27">27</span>
+          </div>
+          <div class="ctrls">
+            <div class="fw" style="display:flex"><button class="btn" style="flex:1">Hiện trong Finder</button><span class="field-badge action" data-b="28">28</span></div>
+            <div class="fw" style="display:flex"><button class="btn primary" style="flex:1" onclick="go('idle-screen')">Ghi bản mới</button><span class="field-badge action" data-b="29">29</span></div>
+          </div>
+        </div>
+
+        <!-- ============ OVERLAYS ============ -->
+        <div class="overlay" data-o="no-perm"><div class="alertbox fw" role="alertdialog" aria-label="Chưa có quyền ghi màn hình">
+          <div class="appicon"><i></i></div>
+          <b>Chưa có quyền ghi màn hình</b>
+          <p>ScreenRec chưa được cấp quyền ghi màn hình. Mở System Settings để cấp quyền, sau đó mở lại app.</p>
+          <div class="acts"><button class="btn" onclick="go('idle-screen')">Để sau</button><button class="btn primary" onclick="go('idle-screen')">Mở Settings</button></div>
+          <span class="field-badge action" data-b="30">30</span></div></div>
+        <div class="overlay" data-o="low-disk"><div class="alertbox fw" role="alertdialog" aria-label="Ổ đĩa sắp đầy">
+          <div class="appicon"><i></i></div>
+          <b>Ổ đĩa sắp đầy</b>
+          <p>Ổ đĩa chỉ còn 1,6 GB trống. Bản ghi dài có thể bị dừng giữa chừng. Vẫn ghi?</p>
+          <div class="acts"><button class="btn primary" onclick="go('idle-screen')">Hủy</button><button class="btn" onclick="startRec(true)">Vẫn ghi</button></div>
+          <span class="field-badge action" data-b="31">31</span></div></div>
+        <div class="overlay" data-o="recover"><div class="alertbox fw" role="alertdialog" aria-label="Còn bản ghi dở">
+          <div class="appicon"><i></i></div>
+          <b>Còn bản ghi dở từ lần trước</b>
+          <p>Lần trước ScreenRec bị tắt đột ngột khi đang ghi (16/12/2026 09:12, dài khoảng 00:37:00). Khôi phục phần đã ghi thành file?</p>
+          <div class="acts"><button class="btn" onclick="go('idle-screen')">Xóa bản ghi dở</button><button class="btn primary" onclick="stopRec()">Khôi phục</button></div>
+          <span class="field-badge action" data-b="32">32</span></div></div>
+        <div class="overlay" data-o="quit"><div class="alertbox fw" role="alertdialog" aria-label="Đang ghi">
+          <div class="appicon"><i></i></div>
+          <b>Đang ghi</b>
+          <p>Dừng và lưu bản ghi rồi thoát?</p>
+          <div class="acts"><button class="btn primary" onclick="go('recording')">Tiếp tục ghi</button><button class="btn" onclick="stopRec()">Dừng và thoát</button></div>
+          <span class="field-badge action" data-b="33">33</span></div></div>
+        <div class="toast fw" data-o="incident" role="status"><svg width="15" height="15" style="flex:none;margin-top:1px"><use href="#i-warn"/></svg><span>Micro vừa bị ngắt. Video vẫn đang ghi, tiếng mic từ lúc này sẽ im lặng.</span><span class="field-badge action" data-b="34">34</span></div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>3. Business rules</h2>
+<div class="table-wrapper">
+<table>
+  <thead><tr><th>Mã</th><th>Áp dụng cho</th><th>Quy tắc</th><th>Thông báo chính xác (nếu có)</th></tr></thead>
+  <tbody>
+    <tr><td class="br">BR-01</td><td>Thư mục lưu (2, 18)</td><td>Mặc định là thư mục <code>ScreenRec</code> trong Movies của người dùng, tự tạo nếu chưa có. Thư mục được chọn phải ghi được. Lựa chọn được nhớ cho mọi lần sau. Lệnh cài bằng Terminal cho phép truyền sẵn thư mục lưu; khi đó màn Cài đặt lần đầu hiện sẵn thư mục này.</td><td class="msg">Không ghi được vào thư mục này. Chọn thư mục khác.</td></tr>
+    <tr><td class="br">BR-02</td><td>Quyền ghi màn hình (4, 5, 20, 30)</td><td>Bắt buộc có quyền Screen Recording mới được bắt đầu ghi. Quyền này cũng dùng để ghi tiếng hệ thống. Mỗi lần cập nhật app lên phiên bản mới, macOS có thể hỏi lại quyền một lần.</td><td class="msg">ScreenRec chưa được cấp quyền ghi màn hình. Mở System Settings để cấp quyền, sau đó mở lại app.</td></tr>
+    <tr><td class="br">BR-03</td><td>Quyền micro (6, 7, 14)</td><td>Chỉ cần khi bật "Ghi tiếng mic". Nếu bị từ chối, công tắc mic tắt và không bật được cho đến khi người dùng cấp quyền.</td><td class="msg">Chưa có quyền dùng micro. Bấm để mở System Settings.</td></tr>
+    <tr><td class="br">BR-04</td><td>Bắt đầu ghi (20, 31)</td><td>Thứ tự kiểm tra khi bấm Bắt đầu ghi, dừng ở lỗi đầu tiên: (1) quyền ghi màn hình, (2) đã chọn cửa sổ nếu ở chế độ Một cửa sổ, (3) thư mục lưu còn tồn tại và ghi được, (4) dung lượng trống. Dưới 2 GB thì hỏi lại trước khi ghi.</td><td class="msg">Ổ đĩa chỉ còn {x} GB trống. Bản ghi dài có thể bị dừng giữa chừng. Vẫn ghi?</td></tr>
+    <tr><td class="br">BR-05</td><td>Chọn cửa sổ (11)</td><td>Ở chế độ Một cửa sổ phải chọn một cửa sổ đang mở. Danh sách không gồm cửa sổ của chính ScreenRec và cửa sổ không có tiêu đề.</td><td class="msg">Chọn cửa sổ cần ghi.</td></tr>
+    <tr><td class="br">BR-06</td><td>Nội dung được ghi (13)</td><td>Cửa sổ ScreenRec và tiếng của chính ScreenRec không xuất hiện trong bản ghi. Con trỏ chuột có trong video khi bật "Hiện con trỏ chuột" (mặc định bật).</td><td><span class="na">N/A</span></td></tr>
+    <tr><td class="br">BR-07</td><td>Tạm dừng (23)</td><td>Đoạn tạm dừng bị bỏ khỏi bản ghi, video nối liền đoạn trước và sau. Đồng hồ đứng yên khi tạm dừng. Không giới hạn số lần tạm dừng.</td><td><span class="na">N/A</span></td></tr>
+    <tr><td class="br">BR-08</td><td>Mic khi đang ghi (14)</td><td>Chỉ tắt/bật tiếng mic giữa chừng được nếu lúc bắt đầu đã bật "Ghi tiếng mic". Đoạn tắt mic là im lặng trong tiếng mic và tiếng trộn. Bắt đầu mà chưa bật mic thì công tắc bị khóa đến hết lần ghi.</td><td><span class="na">N/A</span></td></tr>
+    <tr><td class="br">BR-09</td><td>Tên file</td><td>Tên gốc là <code>ScreenRec YYYY-MM-DD HH-mm-ss</code> theo giờ bấm Bắt đầu ghi. Các file mp3 thêm hậu tố <code>- tieng-tron</code>, <code>- tieng-he-thong</code>, <code>- tieng-mic</code>. Nếu trùng tên thì thêm <code>(2)</code>, <code>(3)</code>…</td><td><span class="na">N/A</span></td></tr>
+    <tr><td class="br">BR-10</td><td>File mp3 (16)</td><td>Tắt "Xuất thêm file mp3" thì chỉ có file mp4. Bật thì có 3 file mp3. Riêng lần ghi không bật mic: chỉ có <code>tieng-he-thong.mp3</code>, không xuất <code>tieng-tron.mp3</code> và <code>tieng-mic.mp3</code> (đã chốt). mp3 dạng stereo, 48 kHz, 192 kbps.</td><td><span class="na">N/A</span></td></tr>
+    <tr><td class="br">BR-11</td><td>File mp4</td><td>Luôn có đúng một track tiếng là bản trộn tiếng hệ thống và tiếng mic, kể cả khi máy im lặng suốt buổi. Không bao giờ xuất video câm. Video H.264 để mở được ở mọi trình phát.</td><td><span class="na">N/A</span></td></tr>
+    <tr><td class="br">BR-12</td><td>Độ dài tối thiểu (24)</td><td>Bản ghi dưới 1 giây (đã trừ thời gian tạm dừng) thì không lưu.</td><td class="msg">Bản ghi quá ngắn (dưới 1 giây) nên không được lưu.</td></tr>
+    <tr><td class="br">BR-13</td><td>Sự cố khi đang ghi (34)</td><td>Cửa sổ đang ghi bị đóng hoặc màn hình bị rút ra: dừng và lưu phần đã ghi. Mic bị ngắt: ghi tiếp, tiếng mic im lặng từ lúc đó. Ổ đĩa còn dưới 500 MB: dừng và lưu phần đã ghi. Thông báo chỉ hiện trong cửa sổ app.</td><td class="msg">Cửa sổ đang ghi đã đóng nên ScreenRec đã dừng và lưu phần đã ghi.<br>Màn hình đang ghi đã bị ngắt nên ScreenRec đã dừng và lưu phần đã ghi.<br>Micro vừa bị ngắt. Video vẫn đang ghi, tiếng mic từ lúc này sẽ im lặng.<br>Ổ đĩa sắp đầy nên ScreenRec đã dừng ghi và lưu phần đã ghi.</td></tr>
+    <tr><td class="br">BR-14</td><td>Khôi phục (32)</td><td>Phần đã ghi luôn được giữ trên đĩa trong lúc ghi. Nếu app bị tắt đột ngột, lần mở sau hỏi người dùng khôi phục thành file như bình thường hoặc xóa.</td><td class="msg">Lần trước ScreenRec bị tắt đột ngột khi đang ghi ({ngày giờ}, dài khoảng {thời lượng}). Khôi phục phần đã ghi thành file?</td></tr>
+    <tr><td class="br">BR-15</td><td>Thoát app (33)</td><td>Thoát app hoặc đóng cửa sổ khi đang ghi thì hỏi lại. Chọn Dừng và thoát thì lưu xong mới thoát.</td><td class="msg">Dừng và lưu bản ghi rồi thoát?</td></tr>
+    <tr><td class="br">BR-16</td><td>Tạo file thất bại (25)</td><td>Nếu không tạo được file, giữ nguyên phần đã ghi để thử lại bằng chức năng khôi phục (BR-14).</td><td class="msg">Không tạo được file mp4. Bản ghi gốc vẫn được giữ, mở lại ScreenRec để thử lại.</td></tr>
+    <tr><td class="br">BR-17</td><td>Giao diện</td><td>Cửa sổ theo chế độ Sáng/Tối của macOS. Mọi control đi được bằng phím Tab, phím Return kích hoạt nút chính của màn hình đang hiện (Bắt đầu ghi, Bắt đầu dùng, nút mặc định của hộp thoại).</td><td><span class="na">N/A</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>4. UI Description</h2>
+<div class="table-wrapper">
+<table class="uid">
+  <thead>
+    <tr>
+      <th class="col-num">#</th><th class="col-name">Field name</th><th class="col-narrow">Data type</th><th class="col-wide">Format</th><th class="col-narrow">Size</th><th class="col-narrow">Mandatory</th><th class="col-narrow">Min Value</th><th class="col-narrow">Max Value</th><th class="col-mid">Editable</th><th class="col-mid">On-screen size</th><th class="col-mid">Default Value</th><th class="col-mid">Next control</th><th class="col-xwide">Field Behavior</th>
+    </tr>
+  </thead>
+  <tbody id="uidBody">
+  <tr class="grp"><td colspan="13">Màn Cài đặt lần đầu (chỉ hiện ở lần mở app đầu tiên trên mỗi máy)</td></tr>
+  <tr id="row-1"><td class="col-num"><span class="badge badge-action">1</span></td><td class="field-name">Tiêu đề chào mừng</td><td>Static text</td><td>Text</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (Chỉ đọc)</td><td>Không cắt chữ</td><td class="na">N/A</td><td>3</td><td class="fb"><p><span class="l">Hiển thị</span>Biểu tượng app, tiêu đề "Chào mừng đến ScreenRec", dòng phụ "Thiết lập một lần, lần sau mở là ghi được ngay."</p></td></tr>
+  <tr id="row-2"><td class="col-num"><span class="badge badge-input">2</span></td><td class="field-name">Thư mục tự động lưu</td><td>TextField (chỉ đọc)</td><td>Đường dẫn thư mục, rút gọn thư mục người dùng thành <code>~</code></td><td>1024</td><td>Yes</td><td>1</td><td>1024</td><td>No (chỉ đổi qua nút 3)</td><td>Cắt giữa đường dẫn bằng "…", hover hiện đường dẫn đầy đủ</td><td><code>~/Movies/ScreenRec</code>, hoặc thư mục truyền vào lệnh cài</td><td>3</td><td class="fb"><p><span class="l">Hiển thị</span>Tiêu đề nhóm "Thư mục tự động lưu bản ghi". Gợi ý dưới nhóm "Mỗi lần bấm Dừng, file tự lưu vào đây. Đổi được sau trong màn chính."</p><p><span class="l">Khi đúng</span>Nhận giá trị từ nút 3. Lưu lại cho mọi lần mở sau và đồng bộ sang field 17.</p><p><span class="l">Validation</span>Thư mục không ghi được: <span class="msg">"Không ghi được vào thư mục này. Chọn thư mục khác."</span> <span class="br">[BR-01]</span></p></td></tr>
+  <tr id="row-3"><td class="col-num"><span class="badge badge-action">3</span></td><td class="field-name">Nút Chọn thư mục…</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>5</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Chọn thư mục…".</p><p><span class="l">Khi đúng</span>Mở hộp chọn thư mục của macOS, cho phép tạo thư mục mới. Chọn xong điền vào field 2. Bấm Hủy thì giữ nguyên giá trị cũ.</p></td></tr>
+  <tr id="row-4"><td class="col-num"><span class="badge badge-action">4</span></td><td class="field-name">Trạng thái quyền ghi màn hình</td><td>Static text</td><td>Text dạng nhãn trạng thái</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (Chỉ đọc)</td><td>Không cắt chữ</td><td>Theo quyền hiện tại của máy</td><td>5</td><td class="fb"><p><span class="l">Hiển thị</span>Tên quyền "Ghi màn hình và âm thanh hệ thống". Nhãn trạng thái "Chưa cấp · bắt buộc" (cảnh báo) hoặc "Đã cấp" (thành công).</p><p><span class="l">Khi đúng</span>Tự cập nhật khi người dùng quay lại app sau khi cấp quyền trong System Settings.</p></td></tr>
+  <tr id="row-5"><td class="col-num"><span class="badge badge-action">5</span></td><td class="field-name">Nút Cấp quyền ghi màn hình</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>7</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Cấp quyền". Ẩn khi đã cấp.</p><p><span class="l">Khi đúng</span>Lần đầu: hiện hộp xin quyền của macOS. Nếu trước đó đã từ chối: mở thẳng mục Screen Recording trong System Settings. <span class="br">[BR-02]</span></p></td></tr>
+  <tr id="row-6"><td class="col-num"><span class="badge badge-action">6</span></td><td class="field-name">Trạng thái quyền micro</td><td>Static text</td><td>Text dạng nhãn trạng thái</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (Chỉ đọc)</td><td>Không cắt chữ</td><td>Theo quyền hiện tại của máy</td><td>7</td><td class="fb"><p><span class="l">Hiển thị</span>Tên quyền "Micro". Nhãn "Chưa cấp · cần khi ghi tiếng mic" hoặc "Đã cấp".</p></td></tr>
+  <tr id="row-7"><td class="col-num"><span class="badge badge-action">7</span></td><td class="field-name">Nút Cấp quyền micro</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>8</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Cấp quyền". Ẩn khi đã cấp.</p><p><span class="l">Khi đúng</span>Như nút 5 nhưng cho quyền Microphone. Không bắt buộc để qua bước sau. <span class="br">[BR-03]</span></p></td></tr>
+  <tr id="row-8"><td class="col-num"><span class="badge badge-action">8</span></td><td class="field-name">Nút Bắt đầu dùng</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Rộng hết khung</td><td>Kích hoạt, là nút mặc định (phím Return)</td><td>Màn chính, field 9</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Bắt đầu dùng", dạng nút chính.</p><p><span class="l">Khi đúng</span>Lưu thư mục ở field 2, đánh dấu đã thiết lập (lần mở sau vào thẳng màn chính) và chuyển sang màn chính. Được bấm cả khi chưa cấp quyền; khi đó màn chính sẽ chặn lúc bấm Bắt đầu ghi theo BR-02.</p></td></tr>
+
+  <tr class="grp"><td colspan="13">Màn chính · trạng thái Sẵn sàng (4 nhóm: Nguồn ghi, Hình, Âm thanh, Lưu vào)</td></tr>
+  <tr id="row-9"><td class="col-num"><span class="badge badge-input">9</span></td><td class="field-name">Ghi gì</td><td>RadioGroup (dạng segmented)</td><td>2 lựa chọn: Toàn màn hình, Một cửa sổ, mỗi lựa chọn có biểu tượng</td><td class="na">N/A</td><td>Yes</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Không cắt chữ</td><td>Lựa chọn của lần ghi trước, lần đầu là Toàn màn hình</td><td>10 hoặc 11</td><td class="fb"><p><span class="l">Hiển thị</span>Nằm đầu nhóm "Nguồn ghi".</p><p><span class="l">Khi đúng</span>Toàn màn hình: hiện field 10, ẩn 11. Một cửa sổ: hiện field 11, ẩn 10. Nhớ lựa chọn cho lần sau. Phím mũi tên trái/phải đổi lựa chọn.</p></td></tr>
+  <tr id="row-10"><td class="col-num"><span class="badge badge-input">10</span></td><td class="field-name">Màn hình</td><td>Select</td><td>Dropdown list: tên màn hình kèm độ phân giải</td><td class="na">N/A</td><td>Yes (khi hiện)</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Cắt sau 32 ký tự, hover hiện đủ</td><td>Màn hình chính</td><td>12</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Màn hình". Chỉ hiện khi chọn Toàn màn hình và máy có từ 2 màn hình. Một màn hình thì ẩn và dùng luôn màn hình đó.</p><p><span class="l">Khi đúng</span>Danh sách tự cập nhật khi cắm hoặc rút màn hình. Màn hình đang chọn bị rút thì quay về màn hình chính.</p></td></tr>
+  <tr id="row-11"><td class="col-num"><span class="badge badge-input">11</span></td><td class="field-name">Cửa sổ</td><td>Autocomplete</td><td>Danh sách cửa sổ đang mở, dạng "Tên app · Tiêu đề cửa sổ", gõ để lọc</td><td>200</td><td>Yes (khi hiện)</td><td>1</td><td>200</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Cắt sau 40 ký tự, hover hiện đủ</td><td>Rỗng ("")</td><td>12</td><td class="fb"><p><span class="l">Hiển thị</span>Placeholder "Gõ tên app hoặc tiêu đề cửa sổ". Mở ra có ô lọc "Lọc cửa sổ…" và danh sách, mỗi mục có biểu tượng app.</p><p><span class="l">Khi đúng</span>Lọc theo tên app và tiêu đề ngay khi gõ, không phân biệt hoa thường và dấu. Danh sách làm mới mỗi lần mở. Đóng danh sách khi chưa chọn mục nào thì giữ rỗng. Chọn xong thì xóa lỗi đang hiện.</p><p><span class="l">Validation</span>Bấm Bắt đầu ghi khi chưa chọn: viền ô chuyển trạng thái lỗi, dòng lỗi dưới ô <span class="msg">"Chọn cửa sổ cần ghi."</span> <span class="br">[BR-05]</span></p></td></tr>
+  <tr id="row-12"><td class="col-num"><span class="badge badge-input">12</span></td><td class="field-name">Chất lượng</td><td>RadioGroup (dạng thẻ)</td><td>2 lựa chọn: Tiêu chuẩn (1080p · 30 fps), Nét (độ phân giải gốc · 60 fps)</td><td class="na">N/A</td><td>Yes</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Không cắt chữ</td><td>Lựa chọn lần trước, lần đầu là Tiêu chuẩn</td><td>13</td><td class="fb"><p><span class="l">Hiển thị</span>Nằm trong nhóm "Hình". Mỗi thẻ có tên và dòng mô tả để người dùng so sánh.</p><p><span class="l">Khi đúng</span>Đổi lựa chọn thì field 19 tính lại số giờ ghi được. Màn hình nhỏ hơn 1080p thì Tiêu chuẩn giữ độ phân giải gốc.</p></td></tr>
+  <tr id="row-13"><td class="col-num"><span class="badge badge-input">13</span></td><td class="field-name">Hiện con trỏ chuột <span class="new">MỚI</span></td><td>Switch</td><td>Bật / Tắt</td><td class="na">N/A</td><td>No</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Không cắt chữ</td><td>Bật (sau đó nhớ lựa chọn lần trước)</td><td>14</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Hiện con trỏ chuột" kèm biểu tượng con trỏ, trong nhóm "Hình".</p><p><span class="l">Khi đúng</span>Có hiệu lực cho lần ghi kế tiếp. Bật: con trỏ có trong video. Tắt: video không có con trỏ. <span class="br">[BR-06]</span></p></td></tr>
+  <tr id="row-14"><td class="col-num"><span class="badge badge-input">14</span></td><td class="field-name">Ghi tiếng mic</td><td>Switch</td><td>Bật / Tắt</td><td class="na">N/A</td><td>No</td><td class="na">N/A</td><td class="na">N/A</td><td>Lúc Sẵn sàng: bật/tắt việc ghi mic. Khi đang ghi: tắt/bật tiếng mic, chỉ dùng được nếu lúc bắt đầu đã bật. No nếu chưa có quyền micro</td><td>Không cắt chữ</td><td>Lựa chọn lần trước, lần đầu là Bật</td><td>15</td><td class="fb"><p><span class="l">Hiển thị</span>Nhóm "Âm thanh" có dòng cố định "Âm thanh hệ thống · Luôn ghi" ở trên. Lúc Sẵn sàng: nhãn "Ghi tiếng mic". Khi đang ghi: nhãn "Mic: đang thu tiếng" hoặc "Mic: đã tắt tiếng", kèm tên micro.</p><p><span class="l">Khi đúng</span>Có hiệu lực ngay. Tắt lúc Sẵn sàng thì ẩn field 15. Tắt khi đang ghi thì đoạn đó im lặng trong tiếng mic và tiếng trộn. <span class="br">[BR-08]</span></p><p><span class="l">Validation</span>Chưa có quyền micro: công tắc tắt, khóa, kèm dòng <span class="msg">"Chưa có quyền dùng micro. Bấm để mở System Settings."</span> <span class="br">[BR-03]</span></p></td></tr>
+  <tr id="row-15"><td class="col-num"><span class="badge badge-input">15</span></td><td class="field-name">Chọn micro</td><td>Select</td><td>Dropdown list: tên các micro đang kết nối</td><td class="na">N/A</td><td>Yes (khi hiện)</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Cắt sau 32 ký tự, hover hiện đủ</td><td>Micro mặc định của macOS, ghi chú "(mặc định)"</td><td>16</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Micro", thụt vào dưới field 14. Chỉ hiện khi field 14 bật.</p><p><span class="l">Khi đúng</span>Danh sách tự cập nhật khi cắm hoặc rút micro (AirPods, mic USB). Micro đang chọn bị rút lúc Sẵn sàng thì quay về micro mặc định. Nhớ lựa chọn cho lần sau nếu micro đó còn kết nối.</p></td></tr>
+  <tr id="row-16"><td class="col-num"><span class="badge badge-input">16</span></td><td class="field-name">Xuất thêm file mp3</td><td>Switch</td><td>Bật / Tắt</td><td class="na">N/A</td><td>No</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Không cắt chữ</td><td>Bật (sau đó nhớ lựa chọn lần trước)</td><td>18</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Xuất thêm file mp3", dòng phụ "Tiếng trộn, tiếng hệ thống, tiếng mic".</p><p><span class="l">Khi đúng</span>Có hiệu lực cho lần ghi kế tiếp. Bật: sau khi Dừng xuất thêm file mp3 theo BR-10. Tắt: chỉ có file mp4. <span class="br">[BR-10]</span></p></td></tr>
+  <tr id="row-17"><td class="col-num"><span class="badge badge-action">17</span></td><td class="field-name">Thư mục lưu</td><td>Link</td><td>Đường dẫn thư mục, <code>~</code> thay cho thư mục người dùng</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (đổi qua nút 18)</td><td>Cắt giữa đường dẫn bằng "…", hover hiện đủ</td><td>Thư mục chọn ở màn Cài đặt lần đầu</td><td>18</td><td class="fb"><p><span class="l">Hiển thị</span>Trong nhóm "Lưu vào".</p><p><span class="l">Khi đúng</span>Bấm vào mở thư mục trong Finder.</p><p><span class="l">Validation</span>Thư mục đã bị xóa hoặc ổ ngoài đã rút: hiện dòng <span class="msg">"Không ghi được vào thư mục này. Chọn thư mục khác."</span> và chặn Bắt đầu ghi. <span class="br">[BR-01]</span></p></td></tr>
+  <tr id="row-18"><td class="col-num"><span class="badge badge-action">18</span></td><td class="field-name">Nút Đổi…</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng. No khi đang ghi</td><td>Không cắt chữ</td><td class="na">N/A</td><td>20</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Đổi…".</p><p><span class="l">Khi đúng</span>Giống nút 3: mở hộp chọn thư mục, chọn xong cập nhật field 17 và field 19, nhớ cho lần sau.</p></td></tr>
+  <tr id="row-19"><td class="col-num"><span class="badge badge-action">19</span></td><td class="field-name">Dung lượng trống</td><td>Static text</td><td>"Còn {x} GB trống · khoảng {y} giờ ở mức {chất lượng}"</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (Chỉ đọc)</td><td>Không cắt chữ</td><td>Tính theo ổ chứa thư mục lưu</td><td class="na">N/A</td><td class="fb"><p><span class="l">Hiển thị</span>Dòng chữ nhỏ dưới nhóm "Lưu vào". Dưới 2 GB thì hiện ở dạng cảnh báo.</p><p><span class="l">Khi đúng</span>Cập nhật khi mở app, khi đổi thư mục, khi đổi chất lượng, và mỗi phút lúc Sẵn sàng. Số giờ ước theo dung lượng trung bình của mỗi mức chất lượng.</p></td></tr>
+  <tr id="row-20"><td class="col-num"><span class="badge badge-action">20</span></td><td class="field-name">Nút Bắt đầu ghi</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes lúc Sẵn sàng</td><td>Rộng hết khung</td><td>Kích hoạt, là nút mặc định (phím Return)</td><td>Màn Đang ghi, field 23</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "Bắt đầu ghi" kèm chấm tròn và gợi ý phím ↩, dạng nút nổi bật nhất màn hình.</p><p><span class="l">Khi đúng</span>Kiểm tra theo thứ tự ở BR-04. Qua hết thì nút chuyển loading (không bấm lần hai được), rồi bắt đầu ghi, đồng hồ chạy từ 00:00:00 và chuyển sang trạng thái Đang ghi.</p><p><span class="l">Validation</span>Thiếu quyền: mở hộp thoại 30 <span class="br">[BR-02]</span>. Chưa chọn cửa sổ: lỗi ở field 11 <span class="msg">"Chọn cửa sổ cần ghi."</span> <span class="br">[BR-05]</span>. Thư mục lỗi: <span class="msg">"Không ghi được vào thư mục này. Chọn thư mục khác."</span> <span class="br">[BR-01]</span>. Dưới 2 GB: mở hộp thoại 31 <span class="br">[BR-04]</span>.</p></td></tr>
+
+  <tr class="grp"><td colspan="13">Màn chính · trạng thái Đang ghi và Tạm dừng</td></tr>
+  <tr id="row-21"><td class="col-num"><span class="badge badge-action">21</span></td><td class="field-name">Trạng thái và đồng hồ</td><td>Static text</td><td><code>HH:mm:ss</code> + nhãn trạng thái</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (Chỉ đọc)</td><td>Không cắt chữ</td><td>00:00:00</td><td class="na">N/A</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "● Đang ghi" (chấm nhấp nháy) hoặc "● Tạm dừng" (chấm đứng yên), bên dưới là đồng hồ cỡ lớn. Khi tạm dừng đồng hồ chuyển sang dạng mờ.</p><p><span class="l">Khi đúng</span>Đồng hồ chỉ đếm thời gian thực sự được ghi, đứng yên khi tạm dừng. Người dùng bật "giảm chuyển động" của macOS thì chấm không nhấp nháy. <span class="br">[BR-07]</span></p></td></tr>
+  <tr id="row-22"><td class="col-num"><span class="badge badge-action">22</span></td><td class="field-name">Thông tin lần ghi</td><td>Static text</td><td>"{nguồn} · {chất lượng} · mp3 {bật/tắt}"</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (Chỉ đọc)</td><td>Cắt tên nguồn sau 30 ký tự, hover hiện đủ</td><td>Theo lựa chọn lúc bắt đầu</td><td class="na">N/A</td><td class="fb"><p><span class="l">Hiển thị</span>Một dòng tóm tắt dưới đồng hồ, kèm biểu tượng màn hình hoặc cửa sổ.</p></td></tr>
+  <tr id="row-23"><td class="col-num"><span class="badge badge-action">23</span></td><td class="field-name">Nút Tạm dừng / Tiếp tục</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes khi Đang ghi và Tạm dừng</td><td>Không cắt chữ</td><td>"❚❚ Tạm dừng"</td><td>24</td><td class="fb"><p><span class="l">Hiển thị</span>Đang ghi: "❚❚ Tạm dừng". Tạm dừng: "▶ Tiếp tục".</p><p><span class="l">Khi đúng</span>Tạm dừng ngừng ghi hình và tiếng ngay. Tiếp tục thì ghi nối vào, không có khoảng trống trong file. <span class="br">[BR-07]</span></p></td></tr>
+  <tr id="row-24"><td class="col-num"><span class="badge badge-action">24</span></td><td class="field-name">Nút Dừng và lưu</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Yes khi Đang ghi và Tạm dừng</td><td>Không cắt chữ</td><td>Kích hoạt</td><td>Trạng thái Đang tạo file</td><td class="fb"><p><span class="l">Hiển thị</span>Nhãn "■ Dừng và lưu", dạng nút nổi bật.</p><p><span class="l">Khi đúng</span>Dừng ghi, chuyển sang Đang tạo file. Không cần hỏi lại.</p><p><span class="l">Validation</span>Bản ghi dưới 1 giây: <span class="msg">"Bản ghi quá ngắn (dưới 1 giây) nên không được lưu."</span> và quay về Sẵn sàng. <span class="br">[BR-12]</span></p></td></tr>
+
+  <tr class="grp"><td colspan="13">Màn chính · trạng thái Đang tạo file và Đã lưu</td></tr>
+  <tr id="row-25"><td class="col-num"><span class="badge badge-action">25</span></td><td class="field-name">Tiến trình tạo file</td><td>ProgressBar</td><td>Phần trăm + tên bước + danh sách bước</td><td class="na">N/A</td><td class="na">N/A</td><td>0%</td><td>100%</td><td>No (Chỉ đọc)</td><td>Không cắt chữ</td><td>0%</td><td>26</td><td class="fb"><p><span class="l">Hiển thị</span>Tiêu đề "Đang tạo file…", dòng "Bản ghi dài {thời lượng}. Đừng tắt máy trong lúc này.", thanh tiến trình kèm tên bước đang làm và phần trăm. Bên dưới là danh sách file sẽ tạo (chỉ liệt kê file sẽ có theo BR-10): bước xong có dấu tích, bước đang làm có vòng xoay.</p><p><span class="l">Khi đúng</span>Xong hết thì sang trạng thái Đã lưu. Trong lúc này mọi control khác bị khóa.</p><p><span class="l">Validation</span>Lỗi khi tạo file: <span class="msg">"Không tạo được file mp4. Bản ghi gốc vẫn được giữ, mở lại ScreenRec để thử lại."</span> <span class="br">[BR-16]</span></p></td></tr>
+  <tr id="row-26"><td class="col-num"><span class="badge badge-action">26</span></td><td class="field-name">Thông báo đã lưu</td><td>Alert</td><td>Text</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>No (Chỉ đọc)</td><td>Cắt đường dẫn giữa bằng "…"</td><td class="na">N/A</td><td>27</td><td class="fb"><p><span class="l">Hiển thị</span>Dấu tích, "Đã lưu bản ghi", dòng phụ "Dài {thời lượng} · {n} file trong {thư mục}". Nằm cố định đến khi bấm Ghi bản mới. Chỉ hiện trong cửa sổ app, không gửi thông báo của macOS (đã chốt).</p></td></tr>
+  <tr id="row-27"><td class="col-num"><span class="badge badge-action">27</span></td><td class="field-name">Danh sách file đã lưu</td><td>Link</td><td>Nhãn loại (MP4/MP3) + tên file + dung lượng</td><td class="na">N/A</td><td class="na">N/A</td><td>1 file</td><td>4 file</td><td>No (Chỉ đọc)</td><td>Cắt giữa tên file bằng "…", hover hiện đủ</td><td class="na">N/A</td><td>28</td><td class="fb"><p><span class="l">Hiển thị</span>Mỗi file một dòng: mp4 trước, rồi tieng-tron, tieng-he-thong, tieng-mic (chỉ file đã tạo).</p><p><span class="l">Khi đúng</span>Bấm vào tên mở file bằng app mặc định.</p></td></tr>
+  <tr id="row-28"><td class="col-num"><span class="badge badge-action">28</span></td><td class="field-name">Nút Hiện trong Finder</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>29</td><td class="fb"><p><span class="l">Khi đúng</span>Mở Finder tại thư mục lưu, chọn sẵn file mp4 vừa tạo.</p></td></tr>
+  <tr id="row-29"><td class="col-num"><span class="badge badge-action">29</span></td><td class="field-name">Nút Ghi bản mới</td><td>Button</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td>Nút mặc định (phím Return)</td><td>Trạng thái Sẵn sàng, field 20</td><td class="fb"><p><span class="l">Khi đúng</span>Quay về Sẵn sàng, giữ nguyên các lựa chọn của lần ghi vừa rồi.</p></td></tr>
+
+  <tr class="grp"><td colspan="13">Hộp thoại và thông báo</td></tr>
+  <tr id="row-30"><td class="col-num"><span class="badge badge-action">30</span></td><td class="field-name">Hộp thoại thiếu quyền ghi màn hình</td><td>Modal</td><td>Biểu tượng app + tiêu đề + nội dung + 2 nút</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>Nút Mở Settings</td><td class="fb"><p><span class="l">Hiển thị</span>Tiêu đề "Chưa có quyền ghi màn hình". Nội dung <span class="msg">"ScreenRec chưa được cấp quyền ghi màn hình. Mở System Settings để cấp quyền, sau đó mở lại app."</span> Nút "Để sau" và "Mở Settings" (mặc định).</p><p><span class="l">Khi đúng</span>Mở System Settings đúng mục Screen Recording. Để sau thì đóng hộp thoại, giữ trạng thái Sẵn sàng. <span class="br">[BR-02]</span></p></td></tr>
+  <tr id="row-31"><td class="col-num"><span class="badge badge-action">31</span></td><td class="field-name">Hộp thoại ổ đĩa sắp đầy</td><td>Modal</td><td>Biểu tượng app + tiêu đề + nội dung + 2 nút</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>Nút Hủy</td><td class="fb"><p><span class="l">Hiển thị</span>Tiêu đề "Ổ đĩa sắp đầy". Nội dung <span class="msg">"Ổ đĩa chỉ còn {x} GB trống. Bản ghi dài có thể bị dừng giữa chừng. Vẫn ghi?"</span> Nút "Hủy" (mặc định) và "Vẫn ghi".</p><p><span class="l">Khi đúng</span>Vẫn ghi thì bắt đầu ghi. Hủy thì quay về Sẵn sàng. <span class="br">[BR-04]</span></p></td></tr>
+  <tr id="row-32"><td class="col-num"><span class="badge badge-action">32</span></td><td class="field-name">Hộp thoại khôi phục bản ghi dở</td><td>Modal</td><td>Biểu tượng app + tiêu đề + nội dung + 2 nút</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>Nút Khôi phục</td><td class="fb"><p><span class="l">Hiển thị</span>Hiện khi mở app mà còn bản ghi dở. Tiêu đề "Còn bản ghi dở từ lần trước". Nội dung <span class="msg">"Lần trước ScreenRec bị tắt đột ngột khi đang ghi ({ngày giờ}, dài khoảng {thời lượng}). Khôi phục phần đã ghi thành file?"</span> Nút "Xóa bản ghi dở" và "Khôi phục" (mặc định).</p><p><span class="l">Khi đúng</span>Khôi phục thì chạy Đang tạo file như bình thường, theo lựa chọn mp3 hiện tại. Xóa thì hỏi xác nhận "Xóa vĩnh viễn bản ghi dở? Không hoàn tác được." rồi mới xóa. <span class="br">[BR-14]</span></p></td></tr>
+  <tr id="row-33"><td class="col-num"><span class="badge badge-action">33</span></td><td class="field-name">Hộp thoại thoát khi đang ghi</td><td>Modal</td><td>Biểu tượng app + tiêu đề + nội dung + 2 nút</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td>Nút Tiếp tục ghi</td><td class="fb"><p><span class="l">Hiển thị</span>Tiêu đề "Đang ghi". Nội dung <span class="msg">"Dừng và lưu bản ghi rồi thoát?"</span> Nút "Tiếp tục ghi" (mặc định) và "Dừng và thoát".</p><p><span class="l">Khi đúng</span>Dừng và thoát: tạo file xong mới đóng app. Tiếp tục ghi: đóng hộp thoại, bản ghi không bị gián đoạn. <span class="br">[BR-15]</span></p></td></tr>
+  <tr id="row-34"><td class="col-num"><span class="badge badge-action">34</span></td><td class="field-name">Thông báo sự cố khi ghi</td><td>Toast</td><td>Biểu tượng cảnh báo + text</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td class="na">N/A</td><td>Không cắt chữ</td><td class="na">N/A</td><td class="na">N/A</td><td class="fb"><p><span class="l">Hiển thị</span>Một trong 4 câu ở BR-13, hiện 6 giây rồi tự ẩn, chỉ trong cửa sổ app.</p><p><span class="l">Khi đúng</span>Mic bị ngắt: vẫn ở trạng thái Đang ghi, field 14 chuyển sang tắt và bị khóa. Nguồn mất hoặc đĩa đầy: tự chuyển sang Đang tạo file. <span class="br">[BR-13]</span></p></td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="note"><strong>Lưu ý đọc bảng:</strong> Badge 14 xuất hiện ở cả trạng thái Sẵn sàng và Đang ghi vì đó là cùng một công tắc, chỉ đổi ý nghĩa theo trạng thái (cột Editable ghi rõ). Các hộp thoại (30 đến 33) mô tả nút bên trong ngay trong dòng của hộp thoại thay vì tách badge riêng. Câu thông báo màu đỏ phải giữ đúng từng chữ ở cả bảng UI Description và bảng Business rules. Dòng "Âm thanh hệ thống · Luôn ghi" là nhãn cố định, được mô tả trong dòng 14.</div>
+
+<h2>5. Quyết định đã chốt</h2>
+<div class="note info">
+  <p style="margin:0 0 6px"><strong>Q1.</strong> Lần ghi không bật mic: chỉ xuất <code>tieng-he-thong.mp3</code>, không xuất <code>tieng-tron.mp3</code> (BR-10).</p>
+  <p style="margin:0 0 6px"><strong>Q2.</strong> Có công tắc "Hiện con trỏ chuột", mặc định bật (badge 13, BR-06).</p>
+  <p style="margin:0"><strong>Q3.</strong> Không gửi thông báo của macOS khi lưu xong, chỉ hiện trong cửa sổ app (badge 26).</p>
+</div>
+
+<script>
+  let cur = 'setup', secs = 0, tick = null, paused = false, winChosen = false;
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+
+  function go(s) {
+    cur = s;
+    $$('.scr').forEach(el => el.classList.toggle('show', el.dataset.s.split(' ').includes(s)));
+    $$('[data-o]').forEach(el => el.classList.toggle('show', el.dataset.o === s));
+    $$('#switcher button[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === s));
+    const win = s === 'idle-window';
+    $$('.only-screen').forEach(e => e.style.display = win ? 'none' : '');
+    $$('.only-window').forEach(e => e.style.display = win ? '' : 'none');
+    $$('#segSource button').forEach(b => { const on = (b.dataset.v === 'window') === win; b.classList.toggle('sel', on); b.setAttribute('aria-checked', on); });
+    $('#winMenu').classList.remove('show');
+    if (['recording','quit','incident'].includes(s)) setPaused(false);
+    if (s === 'paused') setPaused(true);
+    if (s === 'incident') { const m = $('#swMicRec'); m.classList.remove('on'); m.disabled = true; $('#micLbl').textContent = 'Mic: đã ngắt'; }
+    if (!['recording','paused','quit','incident'].includes(s)) stopTick();
+    if (s === 'processing') runProcessing();
+    $('#btnStart').classList.remove('loading');
+  }
+
+  function setPaused(p) {
+    paused = p;
+    $('#recpanel').classList.toggle('paused', p);
+    $('#recPill').className = 'pill ' + (p ? 'pause' : 'rec');
+    $('#recState').textContent = p ? 'Tạm dừng' : 'Đang ghi';
+    $('#btnPause').innerHTML = p ? '▶&nbsp; Tiếp tục' : '❚❚&nbsp; Tạm dừng';
+    if (!tick) startTick();
+  }
+  function startTick() { tick = setInterval(() => { if (!paused) { secs++; renderTimer(); } }, 1000); renderTimer(); }
+  function stopTick() { clearInterval(tick); tick = null; }
+  function renderTimer() { const p = n => String(n).padStart(2, '0'); $('#timer').textContent = `${p(Math.floor(secs/3600))}:${p(Math.floor(secs%3600/60))}:${p(secs%60)}`; }
+
+  function startRec(skipCheck) {
+    if (!skipCheck && cur === 'idle-window' && !winChosen) {
+      $('#winPick').classList.add('invalid'); $('#winErr').classList.add('show'); $('#winPick').focus(); return;
+    }
+    $('#btnStart').classList.add('loading');
+    setTimeout(() => {
+      secs = 0; stopTick();
+      const m = $('#swMicRec'), on = $('#swMic').classList.contains('on');
+      m.classList.toggle('on', on); m.disabled = !on; m.setAttribute('aria-checked', on);
+      $('#micLbl').textContent = on ? 'Mic: đang thu tiếng' : 'Mic: không ghi lần này';
+      go('recording');
+    }, skipCheck === 'instant' ? 0 : 450);
+  }
+  function togglePause() { go(paused ? 'recording' : 'paused'); }
+  function stopRec() { stopTick(); go('processing'); }
+  function tgl(el) { el.classList.toggle('on'); el.setAttribute('aria-checked', el.classList.contains('on')); }
+  function toggleMicIdle(el) { tgl(el); $('#micPick').style.display = el.classList.contains('on') ? '' : 'none'; }
+  function toggleMicRec(el) { if (el.disabled) return; tgl(el); $('#micLbl').textContent = el.classList.contains('on') ? 'Mic: đang thu tiếng' : 'Mic: đã tắt tiếng'; }
+  function selQ(c) { $$('.qcard').forEach(x => { x.classList.remove('sel'); x.setAttribute('aria-checked', 'false'); }); c.classList.add('sel'); c.setAttribute('aria-checked', 'true'); }
+  function grant(id, bid) { $('#' + id).innerHTML = '<span class="pill ok">Đã cấp</span>'; $('#' + bid).style.visibility = 'hidden'; }
+  function pickFolder() { const v = prompt('Mô phỏng hộp chọn thư mục của macOS. Nhập đường dẫn:', $('#mainPath').textContent); if (v) { $('#setupPath').textContent = v; $('#mainPath').textContent = v; } }
+  function toggleMenu() { const m = $('#winMenu'); m.classList.toggle('show'); if (m.classList.contains('show')) m.querySelector('input').focus(); }
+  function filterMenu(q) { q = q.toLowerCase(); $$('#winMenu button').forEach(b => b.style.display = b.textContent.toLowerCase().includes(q) ? '' : 'none'); }
+  function pickWin(b) { winChosen = true; $('#winVal').textContent = b.textContent; $('#winPick').classList.remove('ph', 'invalid'); $('#winErr').classList.remove('show'); $('#winMenu').classList.remove('show'); $('#winPick').focus(); }
+
+  let procT = null;
+  function runProcessing() {
+    clearInterval(procT);
+    const names = ['Tạo video mp4', 'Xuất tieng-tron.mp3', 'Xuất tieng-he-thong.mp3', 'Xuất tieng-mic.mp3'];
+    let p = 0; const li = $$('#steps li');
+    procT = setInterval(() => {
+      p = Math.min(100, p + 3); $('#prog').style.transform = 'scaleX(' + (p / 100) + ')'; $('#progTxt').textContent = p + '%';
+      const step = Math.min(3, Math.floor(p / 25));
+      $('#progStep').textContent = p >= 100 ? 'Hoàn tất' : names[step];
+      li.forEach((l, i) => { l.className = i < step || p >= 100 ? 'done' : (i === step ? 'cur' : ''); l.querySelector('.ck').textContent = l.className === 'done' ? '✓' : ''; });
+      if (p >= 100) { clearInterval(procT); setTimeout(() => { if (cur === 'processing') go('saved'); }, 450); }
+    }, 110);
+  }
+
+  // Return = nút mặc định của màn hình đang hiện (khi focus không nằm trên một nút khác)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const a = document.activeElement;
+    if (a && a !== document.body && (a.tagName === 'BUTTON' || a.tagName === 'INPUT')) return;
+    if (cur === 'idle-screen' || cur === 'idle-window') startRec();
+    else if (cur === 'setup' || cur === 'saved') go('idle-screen');
+  });
+
+  $$('#switcher button[data-go]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.go === 'recording') { go('idle-screen'); startRec('instant'); return; }
+    go(b.dataset.go);
+  }));
+  $$('.theme-toggle button').forEach(b => b.addEventListener('click', () => {
+    const dark = b.dataset.theme === 'dark';
+    $('#win').classList.toggle('dark', dark); $('#stage').classList.toggle('dark', dark);
+    $$('.theme-toggle button').forEach(x => x.classList.toggle('on', x === b));
+  }));
+
+  // badge -> row
+  $$('.field-badge').forEach(bd => bd.addEventListener('click', e => {
+    e.stopPropagation();
+    const row = $('#row-' + bd.dataset.b); if (!row) return;
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1600);
+  }));
+
+  // row -> badge
+  const badgeState = {};
+  [[1,8,'setup'],[9,20,'idle-screen'],[21,24,'recording'],[25,25,'processing'],[26,29,'saved']].forEach(([a,b,s]) => { for (let i = a; i <= b; i++) badgeState[i] = s; });
+  Object.assign(badgeState, { 11: 'idle-window', 30: 'no-perm', 31: 'low-disk', 32: 'recover', 33: 'quit', 34: 'incident' });
+  $$('#uidBody tr[id^="row-"]').forEach(r => r.addEventListener('click', () => {
+    const n = r.id.slice(4), s = badgeState[n];
+    if (s === 'recording') { if (!['recording','paused'].includes(cur)) { go('idle-screen'); startRec('instant'); } }
+    else if (s !== cur) go(s);
+    if (s === 'processing') clearInterval(procT);
+    setTimeout(() => {
+      $('.mock-area').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const bd = $$('.field-badge[data-b="' + n + '"]').find(b => b.offsetParent !== null);
+      if (bd) { bd.classList.remove('flash'); void bd.offsetWidth; bd.classList.add('flash'); }
+    }, 20);
+  }));
+
+  $('#tglBadge').addEventListener('change', e => document.body.classList.toggle('nobadge', !e.target.checked));
+  go('setup');
+</script>
+</body>
+</html>
