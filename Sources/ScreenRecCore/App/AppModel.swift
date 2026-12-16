@@ -117,7 +117,16 @@ public final class AppModel {
         }
     }
 
-    public var micStatusTitle: String { micSwitchOn ? Msg.micRecording : Msg.micMuted }
+    public var micStatusTitle: String {
+        switch phase {
+        case .recording, .paused:
+            if !sessionHasMic { return Msg.micNotRecording }
+            if micLost { return Msg.micLostStatus }
+            return micMuted ? Msg.micMuted : Msg.micRecording
+        default:
+            return micSwitchOn ? Msg.micRecording : Msg.micMuted
+        }
+    }
 
     public func elapsed(at date: Date) -> TimeInterval { clock.elapsed(at: date) }
 

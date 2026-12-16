@@ -39,6 +39,7 @@ import Testing
         await h2.model.startTapped()
         h2.model.toggleMicMute()
         #expect(h2.session?.calls == [])
+        #expect(h2.model.micStatusTitle == "Mic: không ghi lần này")
     }
 
     @Test func tooShortRecordingIsDiscarded() async {
@@ -128,6 +129,7 @@ import Testing
         #expect(h.model.phase == .recording)
         #expect(h.model.micLost)
         #expect(h.model.micToggleEnabled == false)
+        #expect(h.model.micStatusTitle == "Mic: đã ngắt")
         #expect(h.session?.calls == ["mute:true"])
         #expect(h.model.toast == "Micro vừa bị ngắt. Video vẫn đang ghi, tiếng mic từ lúc này sẽ im lặng.")
     }

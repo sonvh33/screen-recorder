@@ -19,6 +19,8 @@ public enum Msg {
 
     public static let micRecording = "Mic: đang thu tiếng"
     public static let micMuted = "Mic: đã tắt tiếng"
+    public static let micLostStatus = "Mic: đã ngắt"
+    public static let micNotRecording = "Mic: không ghi lần này"
 
     public static func lowDisk(freeBytes: Int64) -> String {
         "Ổ đĩa chỉ còn \(Format.gigabytes(freeBytes)) GB trống. Bản ghi dài có thể bị dừng giữa chừng. Vẫn ghi?"

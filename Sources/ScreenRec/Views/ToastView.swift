@@ -17,10 +17,13 @@ struct ToastView: View {
             .padding(.top, 8)
             .padding(.horizontal, 12)
             .transition(.move(edge: .top).combined(with: .opacity))
-            .onAppear {
-                NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                                     userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
-            }
+            .onAppear { announce(text) }
+            .onChange(of: text) { announce(text) }
         }
+    }
+
+    private func announce(_ text: String) {
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 }

@@ -8,12 +8,13 @@ struct ProcessingView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Đang tạo file…").font(.title3.weight(.semibold))
             if let status = model.finalize {
-                Text(Msg.processingSubtitle(duration: status.duration)).foregroundStyle(.secondary)
-                ProgressView(value: status.overall) {
+                let fraction = status.fraction.isNaN ? 0 : min(max(status.fraction, 0), 1)
+                Text(Msg.processingSubtitle(duration: status.duration)).foregroundStyle(Color.srSecondaryText)
+                ProgressView(value: fraction) {
                     HStack {
                         Text(status.currentTitle)
                         Spacer()
-                        Text("\(Int(status.fraction * 100))%").monospacedDigit()
+                        Text("\(Int(fraction * 100))%").monospacedDigit()
                     }
                     .font(.callout)
                 }
@@ -21,8 +22,10 @@ struct ProcessingView: View {
                     ForEach(Array(status.steps.enumerated()), id: \.offset) { index, kind in
                         HStack(spacing: 8) {
                             StepIcon(state: index < status.index ? .done : (index == status.index ? .active : .waiting))
-                            Text(kind.stepTitle).foregroundStyle(index <= status.index ? .primary : .secondary)
+                            Text(kind.stepTitle).foregroundStyle(index <= status.index ? Color.primary : Color.srSecondaryText)
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityValue(index < status.index ? "xong" : (index == status.index ? "đang làm" : "chờ"))
                     }
                 }
             }

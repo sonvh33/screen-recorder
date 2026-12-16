@@ -12,7 +12,7 @@ struct SavedView: View {
                     Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Color.srSuccess).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Đã lưu bản ghi").font(.headline)
-                        Text(result.subtitle).font(.callout).foregroundStyle(.secondary)
+                        Text(result.subtitle).font(.callout).foregroundStyle(Color.srSecondaryText)
                             .lineLimit(1).truncationMode(.middle).help(result.folder.path)
                     }
                 }
@@ -28,7 +28,7 @@ struct SavedView: View {
                                     .background(RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.15)))
                                 Text(file.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                                 Spacer()
-                                Text(Format.fileSize(file.bytes)).foregroundStyle(.secondary).monospacedDigit()
+                                Text(Format.fileSize(file.bytes)).foregroundStyle(Color.srSecondaryText).monospacedDigit()
                             }
                             .contentShape(Rectangle())
                         }

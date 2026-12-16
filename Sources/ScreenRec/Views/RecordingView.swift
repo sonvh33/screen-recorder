@@ -23,7 +23,7 @@ struct RecordingView: View {
                 }
                 Label(model.recordingInfo, systemImage: model.sourceKind == .window ? "macwindow" : "display")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.srSecondaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(model.recordingInfo)
@@ -35,13 +35,13 @@ struct RecordingView: View {
                 HStack {
                     Label("Âm thanh hệ thống", systemImage: "speaker.wave.2")
                     Spacer()
-                    Text("Đang ghi").foregroundStyle(.secondary)
+                    Text("Đang ghi").foregroundStyle(Color.srSecondaryText)
                 }
                 Toggle(isOn: Binding(get: { model.micSwitchOn }, set: { _ in model.toggleMicMute() })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.micStatusTitle)
                         if let name = model.recordingMicName {
-                            Text(name).font(.caption).foregroundStyle(.secondary)
+                            Text(name).font(.caption).foregroundStyle(Color.srSecondaryText)
                         }
                     }
                 }
@@ -66,7 +66,7 @@ struct RecordingView: View {
 
             Text("Cửa sổ ScreenRec không xuất hiện trong video. Thu nhỏ cửa sổ thì vẫn ghi tiếp.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.srSecondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -79,15 +79,26 @@ private struct RecDot: View {
     let animate: Bool
     @State private var dim = false
 
+    private var blinking: Bool { animate && !paused }
+
     var body: some View {
         Circle()
-            .fill(paused ? Color.secondary : Color.srRed)
+            .fill(paused ? Color.srSecondaryText : Color.srRed)
             .frame(width: 10, height: 10)
-            .opacity(dim && animate && !paused ? 0.3 : 1)
-            .onAppear {
-                guard animate else { return }
-                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true }
-            }
+            .opacity(dim && blinking ? 0.3 : 1)
+            .onAppear { restart() }
+            .onChange(of: paused) { restart() }
+            .onChange(of: animate) { restart() }
             .accessibilityHidden(true)
+    }
+
+    private func restart() {
+        var reset = Transaction()
+        reset.disablesAnimations = true
+        withTransaction(reset) { dim = false }
+        guard blinking else { return }
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true }
+        }
     }
 }
