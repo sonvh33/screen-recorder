@@ -151,7 +151,10 @@ public final class IntermediateWriter {
 
     /// Hủy ghi và xóa file đầu ra (start() của engine lỗi). Gọi một lần, không gọi sau finish().
     public func cancel() {
-        guard writer.status == .writing || writer.status == .unknown else { return }
+        guard writer.status == .writing || writer.status == .unknown else {
+            if writer.status == .failed { try? FileManager.default.removeItem(at: config.url) }
+            return
+        }
         writer.cancelWriting()
     }
 

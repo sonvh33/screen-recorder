@@ -116,9 +116,12 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
     }
 
     public func captureDidStop(_ reason: CaptureStopReason) {
-        // Engine gọi trên `queue`; cờ chỉ đụng trên hàng đợi này. Mỗi phiên chỉ báo một lần, và không báo sau stop().
-        guard !stopped, !stopReported else { return }
-        stopReported = true
-        DispatchQueue.main.async { self.onStop?(reason) }
+        // Có thể gọi từ luồng bất kỳ (delegate của ScreenCaptureKit) hoặc từ `queue` (báo lỗi writer),
+        // nên luôn chuyển sang `queue` (async, không sync để khỏi kẹt) rồi mới đọc/ghi cờ.
+        queue.async {
+            guard !self.stopped, !self.stopReported else { return }
+            self.stopReported = true
+            DispatchQueue.main.async { self.onStop?(reason) }
+        }
     }
 }
