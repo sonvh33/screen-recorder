@@ -46,6 +46,8 @@ public final class TimelineMapper {
     public func setMicMuted(_ muted: Bool) { isMicMuted = muted }
 
     public func map(_ track: MediaTrack, hostTime: Double) -> MapDecision {
+        // M7: buffer có PTS không hợp lệ (NaN, vô cực) bị bỏ, không được thành gốc thời gian.
+        guard hostTime.isFinite else { return .drop }
         if pausedBeforeOrigin || isInsidePause(hostTime) { return .drop }
         if track == .video {
             if origin == nil { origin = hostTime }

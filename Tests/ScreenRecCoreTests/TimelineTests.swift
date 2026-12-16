@@ -108,3 +108,16 @@ import Testing
         #expect(m.map(.video, hostTime: 100.05) == .drop)
     }
 }
+
+/// M7: host time không hữu hạn (buffer có PTS không hợp lệ) bị bỏ và không làm hỏng gốc thời gian.
+@Suite struct TimelineNonFiniteTests {
+    @Test func nonFiniteHostTimesAreDropped() {
+        let m = TimelineMapper(hasMic: true)
+        #expect(m.map(.video, hostTime: .nan) == .drop)
+        #expect(m.map(.system, hostTime: .infinity) == .drop)
+        #expect(m.map(.video, hostTime: 100) == .write(fileTime: 0, silence: false))
+        #expect(m.map(.mic, hostTime: .nan) == .drop)
+        #expect(m.map(.video, hostTime: -.infinity) == .drop)
+        #expect(m.map(.system, hostTime: 100.5) == .write(fileTime: 0.5, silence: false))
+    }
+}

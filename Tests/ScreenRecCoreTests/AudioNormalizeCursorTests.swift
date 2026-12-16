@@ -104,6 +104,17 @@ import Testing
         #expect(d.place(fileTime: 0.05, frames: 2_400) == .drop)
     }
 
+    /// M7: thời gian không hữu hạn (NaN, vô cực) bị bỏ, con trỏ không đổi.
+    @Test func nonFiniteTimesAreIgnored() {
+        var c = AudioCursor(sampleRate: 48_000)
+        _ = c.place(fileTime: 0, frames: 480)
+        #expect(c.place(fileTime: .nan, frames: 480) == .drop)
+        #expect(c.place(fileTime: .infinity, frames: 480) == .drop)
+        #expect(c.fill(to: .nan) == nil)
+        #expect(c.fill(to: .infinity) == nil)
+        #expect(c.nextFrame == 480)
+    }
+
     @Test func fillBehindVideoOnlyWhenFarBehind() {
         var c = AudioCursor(sampleRate: 48_000)
         #expect(c.fill(to: 0.4, ifBehindBy: 0.5) == nil)

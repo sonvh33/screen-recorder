@@ -21,6 +21,7 @@ public struct AudioCursor: Equatable, Sendable {
     }
 
     public mutating func place(fileTime: Double, frames: Int) -> Placement {
+        guard fileTime.isFinite else { return .drop }  // M7
         let target = Int64((fileTime * sampleRate).rounded())
         let tol = Int64(tolerance * sampleRate)
         var silence: Range<Int64>?
@@ -40,6 +41,7 @@ public struct AudioCursor: Equatable, Sendable {
 
     /// Lấp im lặng tới `time` nếu track đang tụt sau `time` quá `behind` giây. `behind` bằng 0 là lấp mọi khoảng hở.
     public mutating func fill(to time: Double, ifBehindBy behind: Double = 0) -> Range<Int64>? {
+        guard time.isFinite else { return nil }  // M7
         let target = Int64((time * sampleRate).rounded())
         guard target > nextFrame, Double(target - nextFrame) / sampleRate > behind else { return nil }
         defer { nextFrame = target }
