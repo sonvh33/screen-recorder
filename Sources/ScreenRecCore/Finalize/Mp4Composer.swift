@@ -42,9 +42,9 @@ public enum Mp4Composer {
         guard writer.startWriting() else { throw MediaError.write(writer.error) }
         writer.startSession(atSourceTime: .zero)
 
-        async let videoDone: Void = pump(videoIn, next: { videoOut.copyNextSampleBuffer() },
+        async let videoDone: Void = pump(videoIn, writer: writer, next: { videoOut.copyNextSampleBuffer() },
                                          queue: DispatchQueue(label: "screenrec.mp4.video")) { _ in }
-        async let audioDone: Void = pump(audioIn, next: nextAudio, queue: DispatchQueue(label: "screenrec.mp4.audio")) { t in
+        async let audioDone: Void = pump(audioIn, writer: writer, next: nextAudio, queue: DispatchQueue(label: "screenrec.mp4.audio")) { t in
             if duration > 0 { progress(min(0.99, t / duration)) }
         }
         _ = await (videoDone, audioDone)
@@ -58,13 +58,19 @@ public enum Mp4Composer {
         progress(1)
     }
 
-    static func pump(_ input: AVAssetWriterInput, next: @escaping () -> CMSampleBuffer?, queue: DispatchQueue,
+    static func pump(_ input: AVAssetWriterInput, writer: AVAssetWriter, next: @escaping () -> CMSampleBuffer?, queue: DispatchQueue,
                      onTime: @escaping (Double) -> Void) async {
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             var finished = false
             input.requestMediaDataWhenReady(on: queue) {
                 guard !finished else { return }
                 while input.isReadyForMoreMediaData {
+                    if writer.status == .failed {
+                        finished = true
+                        input.markAsFinished()
+                        cont.resume()
+                        return
+                    }
                     guard let sb = next() else {
                         finished = true
                         input.markAsFinished()
