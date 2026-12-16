@@ -27,6 +27,13 @@ import Testing
         #expect(!WindowFilter.matches(chrome, query: "zoom"))
     }
 
+    @Test func filterFoldsDStroke() {
+        let login = WindowItem(id: 3, appName: "Safari", title: "Đăng nhập", bundleID: nil)
+        #expect(WindowFilter.matches(login, query: "dang"))
+        #expect(WindowFilter.matches(login, query: "Đăng"))
+        #expect(WindowFilter.matches(login, query: "DANG NHAP"))
+    }
+
     @Test func displaySelectionFallsBackToMain() {
         let main = DisplayItem(id: 1, name: "Màn hình tích hợp", pixelWidth: 3024, pixelHeight: 1964, isMain: true)
         let ext = DisplayItem(id: 7, name: "DELL U2723QE", pixelWidth: 3840, pixelHeight: 2160, isMain: false)

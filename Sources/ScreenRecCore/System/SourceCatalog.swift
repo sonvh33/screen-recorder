@@ -39,19 +39,20 @@ public enum WindowFilter {
     /// BR-05: bỏ cửa sổ của ScreenRec, cửa sổ không tiêu đề và cửa sổ không ở lớp thường (menu, Dock).
     public static func eligible(title: String?, layer: Int, bundleID: String?, ownBundleID: String?) -> Bool {
         guard layer == 0 else { return false }
-        guard let t = title, !t.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        guard let t = title, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         if let bundleID, let ownBundleID, bundleID == ownBundleID { return false }
         return true
     }
 
     /// Badge 11: lọc theo tên app và tiêu đề, không phân biệt hoa thường và dấu.
     public static func matches(_ item: WindowItem, query: String) -> Bool {
-        let q = fold(query.trimmingCharacters(in: .whitespaces))
+        let q = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         return q.isEmpty || fold(item.label).contains(q)
     }
 
     private static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "vi_VN"))
+            .replacingOccurrences(of: "đ", with: "d")
     }
 }
 
