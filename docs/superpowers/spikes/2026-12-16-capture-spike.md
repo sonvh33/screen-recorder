@@ -22,7 +22,7 @@ audio: count=1567 first=0.216 last=31.536 maxGap=0.020
 mic: count=2914 first=0.498 last=31.570 maxGap=0.011
 ```
 
-## Kết quả
+## Kết quả (lần 1, thiết bị vào mặc định là BlackHole 2ch)
 
 | Mục | Giá trị |
 |---|---|
@@ -51,3 +51,41 @@ Bước rút AirPods không chạy. Theo quyết định của controller, hành
 ## Quyết định theo bảng
 
 Mic có buffer (2914), Float32, stream không dừng trong lần chạy này: làm tiếp như plan. Không rơi vào hàng "Dừng plan" nào. Riêng điều kiện "không dừng khi rút micro" chưa kiểm chứng, chờ Task 25 mục 7. Mic không phải Int16 nên chưa cần sửa Task 9 cho Int16, chỉ cần đảm bảo đọc được cả planar lẫn interleaved.
+
+## Lần chạy 2: micro tích hợp (MacBook Pro Microphone)
+
+Script được sửa nhẹ: biến môi trường `SPIKE_MIC` chọn thiết bị theo tên (so khớp chuỗi con, không phân biệt hoa thường) và script in danh sách thiết bị vào. Lệnh: `SPIKE_MIC="MacBook" swift spikes/capture-spike.swift 30`, cùng cách sinh tiếng hệ thống như lần 1 (`say` sau 8 giây, rồi Glass và Ping, sau đó im lặng).
+
+```
+mic permission: true
+input device: Aggregate Device id=~:AMS2_Aggregate:0
+input device: BlackHole 2ch id=BlackHole2ch_UID
+input device: MacBook Pro Microphone id=BuiltInMicrophoneDevice
+input device: Microsoft Teams Audio id=MSLoopbackDriverDevice_UID
+mic device: MacBook Pro Microphone
+Đang ghi 30 giây: phát YouTube 10 giây, nói vào mic 10 giây, rồi để máy im lặng tới hết.
+first screen t=0.095 lag=-0.008
+first audio t=0.097 lag=0.043
+format audio: sr=48000.0 ch=2 bits=32 float=true interleaved=false frames=960
+first mic t=0.197 lag=0.025
+format mic: sr=48000.0 ch=1 bits=32 float=true interleaved=true frames=512
+screen: count=922 first=0.095 last=31.545 maxGap=0.067
+audio: count=1570 first=0.097 last=31.477 maxGap=0.020
+mic: count=2939 first=0.197 last=31.527 maxGap=0.011
+```
+
+| Mục | Giá trị |
+|---|---|
+| Định dạng `mic` | 48000 Hz, 1 kênh (mono), Float32, interleaved, 512 frame mỗi buffer |
+| Lag của `mic` buffer đầu | 0.025 s (tới ở t=0.197 s) |
+| `mic` maxGap | 0.011 s, 2939 buffer |
+| `audio` | giống lần 1: 48 kHz, 2 kênh, Float32, planar, maxGap 0.020 s |
+| `STOPPED` | Không xuất hiện |
+
+Script chỉ đo metadata buffer, không đo biên độ, nên không khẳng định mic có thu được tiếng `say` hay không.
+
+Kết luận từ lần 2: micro tích hợp ra mono, khác với BlackHole 2ch (stereo). Vì vậy bước chuẩn hóa ở Task 10 phải nhân đôi kênh mic mono thành stereo (đã có trong ràng buộc chung), và `AudioBufferReader.planes` phải đọc đúng số kênh theo từng buffer, không giả định 2 kênh.
+
+## Lưu ý về thiết bị mặc định
+
+Máy của user có thiết bị vào mặc định của macOS là `BlackHole 2ch`. App mặc định dùng micro mặc định của macOS (badge 15), nên với cấu hình này app sẽ ghi từ BlackHole chứ không phải micro tích hợp, trừ khi user chọn lại. Thiết bị khả dụng khi chạy: Aggregate Device, BlackHole 2ch, MacBook Pro Microphone, Microsoft Teams Audio.
