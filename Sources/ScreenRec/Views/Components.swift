@@ -13,6 +13,10 @@ extension Color {
     static let srStopButton = adaptive(light: NSColor(srgbRed: 0xD1 / 255, green: 0x2F / 255, blue: 0x33 / 255, alpha: 1),
                                        dark: NSColor(srgbRed: 0xC4 / 255, green: 0x34 / 255, blue: 0x2F / 255, alpha: 1))
 
+    /// Chữ phụ: --w-label2 của prototype (#6e6e73 sáng, #a1a1a6 tối), đo 5,07:1 và 5,42:1.
+    static let srSecondaryText = adaptive(light: NSColor(srgbRed: 0x6E / 255, green: 0x6E / 255, blue: 0x73 / 255, alpha: 1),
+                                          dark: NSColor(srgbRed: 0xA1 / 255, green: 0xA1 / 255, blue: 0xA6 / 255, alpha: 1))
+
     private static func adaptive(light: NSColor, dark: NSColor) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light

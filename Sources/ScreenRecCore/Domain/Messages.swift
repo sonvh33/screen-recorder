@@ -3,6 +3,7 @@ import Foundation
 /// Mọi câu chữ giao diện. Câu có mã BR phải giữ đúng từng chữ prototype.
 public enum Msg {
     public static let folderNotWritable = "Không ghi được vào thư mục này. Chọn thư mục khác." // BR-01
+    public static let noMatchingWindow = "Không có cửa sổ phù hợp."
     public static let micPermissionMissing = "Chưa có quyền dùng micro. Bấm để mở System Settings." // BR-03
     public static let pickWindow = "Chọn cửa sổ cần ghi." // BR-05
     public static let tooShort = "Bản ghi quá ngắn (dưới 1 giây) nên không được lưu." // BR-12

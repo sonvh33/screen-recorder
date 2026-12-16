@@ -8,6 +8,7 @@ struct MainFormView: View {
         VStack(spacing: 16) {
             if let notice = model.notice { NoticeBanner(text: notice) { model.notice = nil } }
 
+            VStack(spacing: 16) {
             // Badge 9, 10, 11
             GroupedSection(title: "Nguồn ghi", footer: nil) {
                 Picker("Ghi gì", selection: $model.sourceKind) {
@@ -31,6 +32,7 @@ struct MainFormView: View {
                         QualityCard(quality: q, selected: model.quality == q) { model.quality = q }
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Toggle(isOn: $model.showsCursor) { Label("Hiện con trỏ chuột", systemImage: "cursorarrow") }
                     .toggleStyle(.switch)
             }
@@ -40,7 +42,7 @@ struct MainFormView: View {
                 HStack {
                     Label("Âm thanh hệ thống", systemImage: "speaker.wave.2")
                     Spacer()
-                    Text("Luôn ghi").foregroundStyle(.secondary)
+                    Text("Luôn ghi").foregroundStyle(Color.srSecondaryText)
                 }
                 Toggle(isOn: Binding(get: { model.micSwitchOn }, set: { on in Task { await model.setMicEnabled(on) } })) {
                     Label("Ghi tiếng mic", systemImage: "mic")
@@ -61,7 +63,7 @@ struct MainFormView: View {
                 Toggle(isOn: $model.exportMp3) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Xuất thêm file mp3")
-                        Text("Tiếng trộn, tiếng hệ thống, tiếng mic").font(.caption).foregroundStyle(.secondary)
+                        Text("Tiếng trộn, tiếng hệ thống, tiếng mic").font(.caption).foregroundStyle(Color.srSecondaryText)
                     }
                 }
                 .toggleStyle(.switch)
@@ -70,7 +72,7 @@ struct MainFormView: View {
             // Badge 17, 18, 19
             GroupedSection(title: "Lưu vào") {
                 HStack {
-                    Image(systemName: "folder").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Image(systemName: "folder").foregroundStyle(Color.srSecondaryText).accessibilityHidden(true)
                     PathLink(url: model.saveFolder) { model.openSaveFolder() }
                     Spacer()
                     Button("Đổi…") {
@@ -82,10 +84,13 @@ struct MainFormView: View {
             if let line = model.diskLine {
                 Text(line)
                     .font(.caption)
-                    .foregroundStyle(model.diskWarning ? Color.srWarning : Color.secondary)
+                    .foregroundStyle(model.diskWarning ? Color.srWarning : Color.srSecondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 4)
             }
+
+            }
+            .disabled(model.phase == .starting)
 
             // Badge 20
             Button { Task { await model.startTapped() } } label: {
@@ -101,6 +106,7 @@ struct MainFormView: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.srStopButton)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .disabled(model.phase == .starting)
@@ -118,9 +124,9 @@ private struct QualityCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(quality.title).font(.headline)
-                Text(quality.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(quality.detail).font(.caption).foregroundStyle(Color.srSecondaryText).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(10)
             .contentShape(Rectangle())
             .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Color.accentColor.opacity(0.12) : Color.clear))

@@ -6,6 +6,7 @@ struct WindowPicker: View {
     @Bindable var model: AppModel
     @State private var open = false
     @State private var query = ""
+    @FocusState private var filterFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -16,11 +17,11 @@ struct WindowPicker: View {
             } label: {
                 HStack {
                     Text(model.selectedWindow?.label ?? "Gõ tên app hoặc tiêu đề cửa sổ")
-                        .foregroundStyle(model.selectedWindow == nil ? .secondary : .primary)
+                        .foregroundStyle(model.selectedWindow == nil ? Color.srSecondaryText : Color.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer()
-                    Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Color.srSecondaryText)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
@@ -38,7 +39,19 @@ struct WindowPicker: View {
                 VStack(spacing: 0) {
                     TextField("Lọc cửa sổ…", text: $query)
                         .textFieldStyle(.roundedBorder)
+                        .focused($filterFocused)
+                        .onSubmit {
+                            if let first = filtered.first {
+                                model.selectWindow(first)
+                                open = false
+                            }
+                        }
                         .padding(8)
+                    if filtered.isEmpty {
+                        Text(Msg.noMatchingWindow)
+                            .foregroundStyle(Color.srSecondaryText)
+                            .frame(width: 360, height: 260)
+                    } else {
                     List(filtered) { item in
                         Button {
                             model.selectWindow(item)
@@ -53,7 +66,9 @@ struct WindowPicker: View {
                         .buttonStyle(.plain)
                     }
                     .frame(width: 360, height: 260)
+                    }
                 }
+                .onAppear { filterFocused = true }
             }
             if let error = model.windowError { ErrorLine(error) }
         }
@@ -70,7 +85,7 @@ private struct AppIcon: View {
             if let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
             } else {
-                Image(systemName: "macwindow").resizable().scaledToFit().foregroundStyle(.secondary)
+                Image(systemName: "macwindow").resizable().scaledToFit().foregroundStyle(Color.srSecondaryText)
             }
         }
         .frame(width: 18, height: 18)
