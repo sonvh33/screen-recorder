@@ -265,6 +265,7 @@ Bundle id: `io.github.sonvh33.screenrec`. Phiên bản lấy từ tag git.
 
 - Mỗi bản cập nhật có chữ ký ad-hoc khác nhau nên macOS hỏi lại quyền ghi màn hình (BR-02). Ghi rõ trong README.
 - macOS 15 trở lên định kỳ hỏi lại người dùng có cho app tiếp tục ghi màn hình không. Đây là hành vi của hệ điều hành, app không tắt được.
+- Chế độ Một cửa sổ (`SCContentFilter(desktopIndependentWindow:)`) chỉ nhận âm thanh của app sở hữu cửa sổ; âm thanh của app khác bị câm (đo RMS 0,0 so với khoảng 0,1 khi lọc theo màn hình). Người dùng chọn giữ hành vi này và ghi rõ trên giao diện (`Msg.windowAudioNote`) và README (R26).
 
 ## 9. Kiểm thử
 

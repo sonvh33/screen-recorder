@@ -65,6 +65,7 @@ Lệnh gỡ xóa app, cài đặt và quyền của app (Screen Recording, Micro
 - Mỗi lần cập nhật, macOS có thể hỏi lại quyền ghi màn hình, vì app ký ad-hoc nên mỗi bản có chữ ký khác nhau.
 - Sau khi cập nhật, nếu System Settings vẫn hiện ScreenRec đang bật mà app báo không có quyền ghi màn hình, hãy tắt công tắc của ScreenRec rồi bật lại.
 - macOS định kỳ hỏi lại có cho ScreenRec tiếp tục ghi màn hình không. Đây là hành vi của hệ điều hành.
+- Chế độ Một cửa sổ chỉ ghi âm thanh của app có cửa sổ đó. Muốn ghi cả âm thanh của app khác (ví dụ nhạc nền, cuộc gọi), hãy chọn Toàn màn hình.
 - Phím Tab chỉ đi qua mọi nút khi bật Keyboard navigation trong System Settings > Keyboard.
 
 ## Build từ mã nguồn

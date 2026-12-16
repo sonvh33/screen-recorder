@@ -44,6 +44,10 @@ struct MainFormView: View {
                     Spacer()
                     Text("Luôn ghi").foregroundStyle(Color.srSecondaryText)
                 }
+                if model.sourceKind == .window {
+                    Text(Msg.windowAudioNote).font(.caption).foregroundStyle(Color.srSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Toggle(isOn: Binding(get: { model.micSwitchOn }, set: { on in Task { await model.setMicEnabled(on) } })) {
                     Label("Ghi tiếng mic", systemImage: "mic")
                 }
