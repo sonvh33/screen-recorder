@@ -10,6 +10,8 @@ public protocol RecordingSessionProtocol: AnyObject {
     func resume()
     func setMicMuted(_ muted: Bool)
     func stop() async throws
+    /// Dừng và bỏ hẳn bản ghi (quá ngắn, BR-12): không finish file trung gian.
+    func discard() async
 }
 
 /// Nối CaptureEngine với TimelineMapper và IntermediateWriter. Mọi buffer và lệnh đi qua một hàng đợi nối tiếp.
@@ -103,6 +105,18 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
         }
         defer { droppedBuffers = w?.droppedBuffers ?? 0 }
         try await w?.finish()
+    }
+
+    public func discard() async {
+        queue.sync { stopped = true }
+        await engine.stop()
+        let w: IntermediateWriter? = queue.sync {
+            defer { writer = nil }
+            stopKeepAlive()
+            return writer
+        }
+        w?.cancel()
+        try? FileManager.default.removeItem(at: movieURL)
     }
 
     // MARK: CaptureSink (chạy trên `queue`)

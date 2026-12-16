@@ -37,6 +37,17 @@ extension AppModel {
         recordingTarget = nil
         phase = .finalizing
         finalize = FinalizeStatus(steps: [], index: 0, fraction: 0, duration: duration)
+        // BR-12 (M6): dưới 1 giây thì bỏ luôn, không finish file trung gian rồi mới xóa.
+        if duration < 1 {
+            await session.discard()
+            try? RecoveryStore(saveFolder: saveFolder).remove(pending)
+            finalize = nil
+            notice = Msg.tooShort
+            phase = .ready
+            startReadyTimer()
+            refreshDisk()
+            return
+        }
         do {
             try await session.stop()
         } catch {
@@ -44,16 +55,6 @@ extension AppModel {
             notice = Msg.finalizeFailed
             phase = .ready
             startReadyTimer()
-            return
-        }
-        // BR-12
-        if duration < 1 {
-            try? RecoveryStore(saveFolder: saveFolder).remove(pending)
-            finalize = nil
-            notice = Msg.tooShort
-            phase = .ready
-            startReadyTimer()
-            refreshDisk()
             return
         }
         await runFinalize(pending, duration: duration, lenient: false)

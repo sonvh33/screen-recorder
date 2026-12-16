@@ -127,6 +127,7 @@ final class FakeSession: RecordingSessionProtocol {
         calls.append("stop")
         if let stopError { throw stopError }
     }
+    func discard() async { calls.append("discard") }
 }
 
 final class FakeActivity: ActivityProviding {

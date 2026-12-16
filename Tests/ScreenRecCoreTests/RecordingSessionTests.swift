@@ -98,6 +98,23 @@ struct RecordingSessionTests {
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
+    /// M6: bản ghi quá ngắn bị bỏ: engine dừng, writer hủy, không còn file.
+    @Test func discardStopsEngineAndRemovesFile() async throws {
+        let url = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let engine = FakeEngine()
+        let session = RecordingSession(engine: engine, movieURL: url, offline: true)
+        try await session.start(CaptureRequest(target: .display(1), quality: .standard, showsCursor: true, micDeviceID: nil))
+        for i in 0..<10 {
+            engine.emitVideo(host: 1_000 + Double(i) / 30)
+            engine.emitAudio(host: 1_000 + Double(i) / 30, track: .system)
+        }
+        await session.discard()
+        #expect(engine.stopped)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        engine.emitVideo(host: 1_001)  // sau khi bỏ thì buffer tới muộn không làm gì
+    }
+
     @Test func mutedMicIsSilentInFile() async throws {
         let url = Synthetic.tempURL("mov")
         defer { try? FileManager.default.removeItem(at: url) }

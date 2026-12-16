@@ -47,6 +47,8 @@ import Testing
         await recording(h)
         h.advance(0.5)
         await h.model.stopAndFinalize()
+        // M6: dưới 1 giây thì bỏ luôn (dừng engine, hủy writer), không tốn công finish file trung gian.
+        #expect(h.session?.calls == ["discard"])
         #expect(h.model.phase == .ready)
         #expect(h.model.notice == "Bản ghi quá ngắn (dưới 1 giây) nên không được lưu.")
         #expect(h.finalizer.plans.isEmpty)
