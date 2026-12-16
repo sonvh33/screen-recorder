@@ -96,6 +96,13 @@ struct Mp4ComposerTests {
         var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
     }
 
+    final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var total = 0
+        func add(_ n: Int) { lock.lock(); total += n; lock.unlock() }
+        var value: Int { lock.lock(); defer { lock.unlock() }; return total }
+    }
+
     @Test func pumpReturnsWhenWriterDiesWhileInputIsNotReady() async throws {
         let out = Synthetic.tempURL("m4a")
         defer { try? FileManager.default.removeItem(at: out) }
@@ -124,5 +131,35 @@ struct Mp4ComposerTests {
         writer.cancelWriting()
         for _ in 0..<300 where !done.isSet { try await Task.sleep(for: .milliseconds(10)) }
         #expect(done.isSet, "pump treo sau khi writer hỏng")
+    }
+}
+
+/// copyNextSampleBuffer chặn luồng. Nếu chạy trên cooperative pool, nhiều lần đọc song song (mp3 song song, I8)
+/// chiếm hết pool và AVAssetReader kẹt vĩnh viễn. PCMReader phải đọc trên luồng riêng.
+@Suite(.enabled(if: Env.hasVideoEncoder, "cần bộ mã hóa H.264"))
+struct PCMReaderConcurrencyTests {
+    @Test func manyConcurrentReadsDoNotStarveThePool() async throws {
+        let mov = Synthetic.tempURL("mov")
+        defer { try? FileManager.default.removeItem(at: mov) }
+        try await Synthetic.writeIntermediate(to: mov, seconds: 2)
+        let width = ProcessInfo.processInfo.activeProcessorCount * 2
+        let done = Mp4PumpWatchdogTests.Flag()
+        let total = Mp4PumpWatchdogTests.Counter()
+        Task.detached {
+            await withTaskGroup(of: Int.self) { group in
+                for _ in 0..<width {
+                    group.addTask {
+                        var frames = 0
+                        try? await PCMReader.read(url: mov, trackIndices: nil) { frames += $0.count / 2 }
+                        return frames
+                    }
+                }
+                for await n in group { total.add(n) }
+            }
+            done.set()
+        }
+        for _ in 0..<3_000 where !done.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(done.isSet, "\(width) concurrent PCMReader reads did not finish in 30 s")
+        #expect(total.value >= width * 95_000)
     }
 }

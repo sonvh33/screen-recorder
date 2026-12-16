@@ -37,23 +37,36 @@ public enum PCMReader {
         guard reader.canAdd(output) else { throw MediaError.read(nil) }
         reader.add(output)
         guard reader.startReading() else { throw MediaError.read(reader.error) }
-        var scratch: [Float] = []
-        var readAny = false
-        while let sb = output.copyNextSampleBuffer() {
-            guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
-            let bytes = CMBlockBufferGetDataLength(block)
-            let count = bytes / MemoryLayout<Float>.size
-            if scratch.count < count { scratch = [Float](repeating: 0, count: count) }
-            let st = scratch.withUnsafeMutableBytes { raw in
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: raw.baseAddress!)
+        // copyNextSampleBuffer chặn luồng tới khi có dữ liệu. Không được chặn trên cooperative pool của Swift:
+        // vài lần đọc song song (các mp3, I8) chiếm hết pool và AVAssetReader kẹt vĩnh viễn. Nên đọc trên luồng GCD.
+        try await withoutActuallyEscaping(body) { body in
+            try await offCooperativePool {
+                var scratch: [Float] = []
+                var readAny = false
+                while let sb = output.copyNextSampleBuffer() {
+                    guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
+                    let bytes = CMBlockBufferGetDataLength(block)
+                    let count = bytes / MemoryLayout<Float>.size
+                    if scratch.count < count { scratch = [Float](repeating: 0, count: count) }
+                    let st = scratch.withUnsafeMutableBytes { raw in
+                        CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: raw.baseAddress!)
+                    }
+                    guard st == kCMBlockBufferNoErr else { throw MediaError.read(nil) }
+                    try scratch.withUnsafeBufferPointer { try body(UnsafeBufferPointer(rebasing: $0[0..<count])) }
+                    readAny = true
+                    if duration > 0 { progress(min(1, CMSampleBufferGetPresentationTimeStamp(sb).seconds / duration)) }
+                }
+                if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
             }
-            guard st == kCMBlockBufferNoErr else { throw MediaError.read(nil) }
-            try scratch.withUnsafeBufferPointer { try body(UnsafeBufferPointer(rebasing: $0[0..<count])) }
-            readAny = true
-            if duration > 0 { progress(min(1, CMSampleBufferGetPresentationTimeStamp(sb).seconds / duration)) }
         }
-        if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
         progress(1)
+    }
+}
+
+/// Chạy việc chặn luồng (đọc AVAssetReader) trên một luồng GCD rồi trả kết quả về cho tác vụ async.
+func offCooperativePool<T>(_ work: @escaping () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
+        DispatchQueue.global(qos: .userInitiated).async { cont.resume(with: Result { try work() }) }
     }
 }
 
