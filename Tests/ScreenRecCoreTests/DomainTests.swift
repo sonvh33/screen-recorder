@@ -29,6 +29,12 @@ import Testing
         #expect(odd.width == 3840 && odd.height % 2 == 0 && abs(odd.height - 2880) <= 2)
     }
 
+    /// M4: file trung gian phân mảnh mỗi 5 giây.
+    @Test func writerFragmentsEveryFiveSeconds() {
+        let c = WriterConfig(url: URL(fileURLWithPath: "/tmp/x.mov"), width: 2, height: 2, fps: 30, videoBitrate: 1, hasMic: false)
+        #expect(c.fragmentSeconds == 5)
+    }
+
     @Test func oddSizesBecomeEven() {
         let size = Quality.high.outputSize(sourceWidth: 801, sourceHeight: 601)
         #expect(size.width == 800 && size.height == 600)

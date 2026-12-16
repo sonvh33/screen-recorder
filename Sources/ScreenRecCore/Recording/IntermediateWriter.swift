@@ -12,7 +12,7 @@ public struct WriterConfig: Sendable {
     public var realTime: Bool
 
     public init(url: URL, width: Int, height: Int, fps: Int, videoBitrate: Int, hasMic: Bool,
-                fragmentSeconds: Double = 10, realTime: Bool = true) {
+                fragmentSeconds: Double = 5, realTime: Bool = true) {
         self.url = url
         self.width = width
         self.height = height
