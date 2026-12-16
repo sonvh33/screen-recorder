@@ -16,10 +16,9 @@ struct SetupView: View {
             .padding(.top, 8)
 
             // Badge 2, 3
-            GroupedSection(title: "Thư mục tự động lưu bản ghi",
+            GroupedSection(title: "Thư mục tự động lưu bản ghi", systemImage: "folder",
                            footer: "Mỗi lần bấm Dừng, file tự lưu vào đây. Đổi được sau trong màn chính.") {
                 HStack {
-                    Image(systemName: "folder").foregroundStyle(.secondary).accessibilityHidden(true)
                     PathLink(url: model.saveFolder)
                     Spacer()
                     Button("Chọn thư mục…") { pickFolder() }
@@ -30,12 +29,12 @@ struct SetupView: View {
             // Badge 4 đến 7
             GroupedSection(title: "Quyền cần cấp") {
                 PermissionRow(title: "Ghi màn hình và âm thanh hệ thống", granted: model.screenGranted,
-                              pending: "Chưa cấp · bắt buộc", required: true) {
+                              pending: "Chưa cấp · bắt buộc", required: true, buttonLabel: "Cấp quyền ghi màn hình") {
                     model.requestScreenPermission()
                 }
                 Divider()
                 PermissionRow(title: "Micro", granted: model.micPermission == .granted,
-                              pending: "Chưa cấp · cần khi ghi tiếng mic", required: false) {
+                              pending: "Chưa cấp · cần khi ghi tiếng mic", required: false, buttonLabel: "Cấp quyền micro") {
                     Task { await model.requestMicPermission() }
                 }
             }
@@ -61,6 +60,7 @@ private struct PermissionRow: View {
     let granted: Bool
     let pending: String
     let required: Bool
+    let buttonLabel: String
     let request: () -> Void
 
     var body: some View {
@@ -69,11 +69,11 @@ private struct PermissionRow: View {
                 Text(title)
                 Text(granted ? "Đã cấp" : pending)
                     .font(.caption)
-                    .foregroundStyle(granted ? Color.green : (required ? Color.srWarning : Color.secondary))
+                    .foregroundStyle(granted ? Color.srSuccess : (required ? Color.srWarning : Color.secondary))
             }
+            .accessibilityElement(children: .combine)
             Spacer()
-            if !granted { Button("Cấp quyền", action: request) }
+            if !granted { Button("Cấp quyền", action: request).accessibilityLabel(buttonLabel) }
         }
-        .accessibilityElement(children: .combine)
     }
 }

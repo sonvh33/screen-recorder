@@ -6,6 +6,8 @@ extension Color {
     /// Màu đã đo tương phản ở prototype (từ 4,5:1 trên nền sáng và tối).
     static let srRed = adaptive(light: NSColor(srgbRed: 0xD1 / 255, green: 0x2F / 255, blue: 0x33 / 255, alpha: 1),
                                 dark: NSColor(srgbRed: 1, green: 0x5A / 255, blue: 0x52 / 255, alpha: 1))
+    static let srSuccess = adaptive(light: NSColor(srgbRed: 0x1D / 255, green: 0x75 / 255, blue: 0x33 / 255, alpha: 1),
+                                    dark: .systemGreen)
     static let srWarning = adaptive(light: NSColor(srgbRed: 0x9A / 255, green: 0x5A / 255, blue: 0, alpha: 1),
                                     dark: .systemOrange)
     static let srStopButton = adaptive(light: NSColor(srgbRed: 0xD1 / 255, green: 0x2F / 255, blue: 0x33 / 255, alpha: 1),
@@ -21,14 +23,20 @@ extension Color {
 /// Nhóm có tiêu đề như form của System Settings.
 struct GroupedSection<Content: View>: View {
     let title: String?
+    var systemImage: String? = nil
     var footer: String? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+                    Text(title)
+                }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
             VStack(alignment: .leading, spacing: 10) { content }
                 .padding(12)

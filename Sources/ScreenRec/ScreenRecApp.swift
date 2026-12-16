@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var model: AppModel!
     private let alerts = AlertPresenter()
     private var observers: [NSObjectProtocol] = []
+    private var quitPending = false
 
     static func main() {
         let app = NSApplication.shared
@@ -48,14 +49,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // BR-15: Cmd+Q khi đang ghi thì hỏi lại, lưu xong mới thoát.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if quitPending { return .terminateCancel }
         switch model.phase {
         case .recording, .paused:
+            quitPending = true
             Task {
                 let ok = await model.confirmQuit()
+                quitPending = false
                 NSApp.reply(toApplicationShouldTerminate: ok)
             }
             return .terminateLater
-        case .finalizing:
+        case .starting, .finalizing:
             return .terminateCancel
         default:
             return .terminateNow
@@ -64,10 +68,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // Đóng cửa sổ là thoát app. Đang ghi thì hỏi lại như Cmd+Q.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if quitPending { return false }
         switch model.phase {
         case .recording, .paused:
-            Task { if await model.confirmQuit() { NSApp.terminate(nil) } }
-        case .finalizing:
+            quitPending = true
+            Task {
+                let ok = await model.confirmQuit()
+                quitPending = false
+                if ok { NSApp.terminate(nil) }
+            }
+        case .starting, .finalizing:
             break
         default:
             NSApp.terminate(nil)
