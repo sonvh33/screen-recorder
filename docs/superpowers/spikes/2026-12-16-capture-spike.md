@@ -30,7 +30,7 @@ mic: count=2914 first=0.498 last=31.570 maxGap=0.011
 | Định dạng `mic` | 48000 Hz, 2 kênh, Float32, xen kẽ (interleaved), 512 frame mỗi buffer |
 | Lag của `mic` buffer đầu | 0.016 s (buffer đầu tới ở t=0.498 s) |
 | Lag của `audio` buffer đầu | 0.136 s (tới ở t=0.216 s) |
-| `audio` maxGap | 0.020 s, tức tiếng hệ thống vẫn gửi buffer đều đặn khi máy im lặng |
+| `audio` maxGap | 0.020 s, tính trên cả 30 giây chạy (không tách riêng đoạn im lặng). Đây là cận trên cho mọi khoảng hở trong đoạn im lặng, nên tiếng hệ thống vẫn gửi buffer đều khi máy im lặng |
 | `mic` maxGap | 0.011 s |
 | `screen` maxGap | 0.050 s |
 | `STOPPED` | Không xuất hiện |
@@ -40,7 +40,7 @@ Ghi chú: `audio` là planar còn `mic` là interleaved, nên `AudioBufferReader
 
 ## Hạn chế của lần chạy
 
-- Thiết bị vào mặc định trên máy này là `BlackHole 2ch` (thiết bị ảo), không phải micro tích hợp. Định dạng mic (2 kênh Float32 48 kHz) có thể là của thiết bị ảo. Micro thật có thể ra mono hoặc sample rate khác. Pipeline của Task 10 vẫn nên chuẩn hóa mọi định dạng về Float32 48 kHz stereo như ràng buộc chung.
+- Thiết bị vào mặc định trong lần 1 là `BlackHole 2ch` (thiết bị ảo), không phải micro tích hợp, nên định dạng mic lần 1 (2 kênh) là của thiết bị ảo. Lần 2 ở phần dưới đã chạy lại với micro tích hợp và cho kết quả mono.
 - Vì mic là BlackHole nên không kiểm tra được việc mic thu loa phát ra từ `say`. Mục đích đo định dạng, lag và khoảng hở vẫn đạt.
 - Không có người đọc nội dung tiếng, chỉ đo metadata buffer.
 
@@ -50,7 +50,9 @@ Bước rút AirPods không chạy. Theo quyết định của controller, hành
 
 ## Quyết định theo bảng
 
-Mic có buffer (2914), Float32, stream không dừng trong lần chạy này: làm tiếp như plan. Không rơi vào hàng "Dừng plan" nào. Riêng điều kiện "không dừng khi rút micro" chưa kiểm chứng, chờ Task 25 mục 7. Mic không phải Int16 nên chưa cần sửa Task 9 cho Int16, chỉ cần đảm bảo đọc được cả planar lẫn interleaved.
+Kết quả: làm tiếp có điều kiện. Hàng 1 của bảng (mic có buffer, Float32, stream không dừng) đúng với các điều kiện đã thử: mic có buffer (2914 ở lần 1, 2939 ở lần 2), Float32, không có `STOPPED`. Vế còn lại của hàng 1, "stream không dừng khi rút micro", chưa được thử, đang chờ Task 25 mục 7. Không rơi vào hàng "Dừng plan" nào ở các điều kiện đã thử. Mic không phải Int16 nên chưa cần sửa Task 9 cho Int16, chỉ cần đọc được cả planar lẫn interleaved.
+
+Phát hiện của lần 2 so với bảng: micro tích hợp là mono nhưng vẫn là Float32, nên không hàng "không phải Float32" nào áp dụng. Mono được xử lý bằng việc nhân đôi kênh trong `AudioNormalizer` (Task 10, đã cài và có test cho trường hợp mono interleaved), nên không đổi hướng của plan.
 
 ## Lần chạy 2: micro tích hợp (MacBook Pro Microphone)
 
@@ -88,4 +90,4 @@ Kết luận từ lần 2: micro tích hợp ra mono, khác với BlackHole 2ch 
 
 ## Lưu ý về thiết bị mặc định
 
-Máy của user có thiết bị vào mặc định của macOS là `BlackHole 2ch`. App mặc định dùng micro mặc định của macOS (badge 15), nên với cấu hình này app sẽ ghi từ BlackHole chứ không phải micro tích hợp, trừ khi user chọn lại. Thiết bị khả dụng khi chạy: Aggregate Device, BlackHole 2ch, MacBook Pro Microphone, Microsoft Teams Audio.
+Máy của user có thiết bị vào mặc định của macOS là `BlackHole 2ch`. App mặc định dùng micro mặc định của macOS ở ô chọn Micro trong màn chính (badge 15 của prototype), nên với cấu hình lúc chạy app sẽ ghi từ BlackHole chứ không phải micro tích hợp, trừ khi user chọn lại. Sau đó user đã đổi thiết bị vào mặc định của macOS sang MacBook Pro Microphone. Thiết bị khả dụng khi chạy: Aggregate Device, BlackHole 2ch, MacBook Pro Microphone, Microsoft Teams Audio.

@@ -77,6 +77,7 @@ cfg.captureMicrophone = micOK
 let devs = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
 for d in devs { print("input device: \(d.localizedName) id=\(d.uniqueID)") }
 let want = ProcessInfo.processInfo.environment["SPIKE_MIC"]
+if let w = want, !devs.contains(where: { $0.localizedName.range(of: w, options: .caseInsensitive) != nil }) { print("WARNING: SPIKE_MIC=\(w) không khớp thiết bị nào, dùng thiết bị mặc định") }
 let chosen = want.flatMap { w in devs.first { $0.localizedName.range(of: w, options: .caseInsensitive) != nil } } ?? AVCaptureDevice.default(for: .audio)
 if let dev = chosen {
     cfg.microphoneCaptureDeviceID = dev.uniqueID
