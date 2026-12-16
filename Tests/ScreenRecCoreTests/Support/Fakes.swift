@@ -91,10 +91,13 @@ final class FakeFinalizer: Finalizing {
     var hold = false
     var waiting: CheckedContinuation<Void, Never>?
     var cancelledRuns: [Bool] = []
+    /// Tiến trình báo trước khi giữ (hold), theo đúng thứ tự, như các bước chạy song song.
+    var progressScript: [(Int, Double)] = []
 
     func run(input: URL, plan: [OutputFile], lenient: Bool, progress: @escaping (Int, Double) -> Void) async throws -> [SavedFile] {
         plans.append(plan)
         cancelledRuns.append(Task.isCancelled)
+        for (i, f) in progressScript { progress(i, f) }
         if hold { await withCheckedContinuation { waiting = $0 } }
         lenients.append(lenient)
         if let error { throw error }

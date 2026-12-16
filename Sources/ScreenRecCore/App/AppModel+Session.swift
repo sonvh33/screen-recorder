@@ -78,8 +78,7 @@ extension AppModel {
             let files = try await env.finalizer.run(input: p.movieURL, plan: plan, lenient: lenient) { [weak self] index, fraction in
                 Task { @MainActor in
                     guard self?.phase == .finalizing else { return }
-                    self?.finalize?.index = index
-                    self?.finalize?.fraction = fraction
+                    self?.finalize?.update(step: index, fraction: fraction)
                 }
             }
             try? RecoveryStore(saveFolder: saveFolder).remove(p)

@@ -18,12 +18,15 @@ struct FinalizerTests {
         try await Synthetic.writeIntermediate(to: mov, seconds: 3)
         let plan = OutputPlan.make(baseName: "ScreenRec test", folder: dir, exportMp3: true, hasMic: true)
 
-        var steps: [Int] = []
-        let saved = try await Finalizer().run(input: mov, plan: plan, lenient: false) { i, f in
-            if f == 1 { steps.append(i) }
-        }
+        var events: [(Int, Double)] = []
+        let saved = try await Finalizer().run(input: mov, plan: plan, lenient: false) { i, f in events.append((i, f)) }
         #expect(saved.map(\.kind) == [.mp4, .mp3Mix, .mp3System, .mp3Mic])
-        #expect(steps == [0, 1, 2, 3])
+        // mp4 xong trước, rồi ba mp3 chạy song song nên có thể xong theo thứ tự bất kỳ (I8).
+        let done = events.filter { $0.1 == 1 }.map(\.0)
+        #expect(done.first == 0)
+        #expect(Set(done) == [0, 1, 2, 3] && done.count == 4)
+        let mp4Done = try #require(events.firstIndex { $0.0 == 0 && $0.1 == 1 })
+        #expect(events[..<mp4Done].allSatisfy { $0.0 == 0 })
         #expect(saved.allSatisfy { $0.bytes > 0 })
         for file in saved where file.kind != .mp4 {
             let audio = try AVAudioFile(forReading: file.url)

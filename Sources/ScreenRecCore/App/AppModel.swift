@@ -10,6 +10,34 @@ public struct FinalizeStatus: Equatable, Sendable {
     public var index: Int
     public var fraction: Double
     public let duration: Double
+    /// Tiến trình riêng của từng bước. Các mp3 chạy song song nên báo xen kẽ (I8).
+    public private(set) var stepFractions: [Double]
+
+    public init(steps: [OutputKind], index: Int, fraction: Double, duration: Double) {
+        self.steps = steps
+        self.index = index
+        self.fraction = fraction
+        self.duration = duration
+        stepFractions = Array(repeating: 0, count: steps.count)
+    }
+
+    /// Ghi tiến trình của một bước. Bước đang làm là bước đầu tiên chưa xong, thanh tiến trình là của chính bước đó,
+    /// nên danh sách bước luôn đi tới theo thứ tự dù các bước xong lệch nhau.
+    public mutating func update(step: Int, fraction value: Double) {
+        guard stepFractions.indices.contains(step) else {
+            index = step
+            fraction = value
+            return
+        }
+        stepFractions[step] = max(stepFractions[step], value)
+        if let first = stepFractions.firstIndex(where: { $0 < 1 }) {
+            index = first
+            fraction = stepFractions[first]
+        } else {
+            index = steps.count - 1
+            fraction = 1
+        }
+    }
 
     public var overall: Double { steps.isEmpty ? 0 : (Double(index) + fraction) / Double(steps.count) }
     public var currentTitle: String { steps.indices.contains(index) ? steps[index].progressTitle : "" }

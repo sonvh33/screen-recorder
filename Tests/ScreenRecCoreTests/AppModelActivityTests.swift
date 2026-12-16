@@ -81,3 +81,29 @@ import Testing
         #expect(h.activity.begins == 1 && h.activity.ends == 1)
     }
 }
+
+/// I8: các mp3 chạy song song nên tiến trình các bước tới xen kẽ. Màn Đang tạo file vẫn đi tuần tự:
+/// bước đang làm là bước đầu tiên chưa xong, thanh tiến trình là của chính bước đó.
+@MainActor
+@Suite struct FinalizeProgressTests {
+    func until(_ cond: @MainActor () -> Bool) async {
+        for _ in 0..<500 where !cond() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func interleavedStepProgressShowsFirstUnfinishedStep() async {
+        let h = makeHarness()
+        await h.model.launch()
+        await h.model.startTapped()
+        h.advance(5)
+        h.finalizer.hold = true
+        h.finalizer.progressScript = [(0, 0), (0, 0.5), (0, 1), (1, 0), (2, 0), (3, 0), (2, 0.6), (1, 0.3), (3, 1), (2, 1)]
+        let stop = Task { @MainActor in await h.model.stopAndFinalize() }
+        await until { h.finalizer.waiting != nil }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(h.model.finalize?.index == 1)
+        #expect(h.model.finalize?.fraction == 0.3)
+        h.finalizer.waiting?.resume()
+        await stop.value
+        #expect(h.model.phase == .saved)
+    }
+}
