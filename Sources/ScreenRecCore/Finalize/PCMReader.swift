@@ -48,10 +48,7 @@ public enum PCMReader {
                 var scratch: [Float] = []
                 var readAny = false
                 while let sb = output.copyNextSampleBuffer() {
-                    if cancelled.isSet {
-                        reader.cancelReading()
-                        throw CancellationError()
-                    }
+                    if cancelled.isSet { throw CancellationError() }
                     guard let block = CMSampleBufferGetDataBuffer(sb) else { continue }
                     let bytes = CMBlockBufferGetDataLength(block)
                     let count = bytes / MemoryLayout<Float>.size
@@ -64,10 +61,13 @@ public enum PCMReader {
                     readAny = true
                     if duration > 0 { progress(min(1, CMSampleBufferGetPresentationTimeStamp(sb).seconds / duration)) }
                 }
+                if cancelled.isSet { throw CancellationError() }
                 if reader.status == .failed && !(lenient && readAny) { throw MediaError.read(reader.error) }
             }
         } onCancel: {
             cancelled.set()
+            // Gỡ cả lúc copyNextSampleBuffer đang chặn: nó trả nil và vòng đọc kết thúc.
+            reader.cancelReading()
         }
         progress(1)
     }
