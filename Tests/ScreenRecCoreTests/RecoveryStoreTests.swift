@@ -20,11 +20,11 @@ import Testing
         #expect(p.movieURL.lastPathComponent == "capture.mov")
         let data = try Data(contentsOf: p.directory.appendingPathComponent("session.json"))
         let dec = JSONDecoder()
-        dec.dateDecodingStrategy = .iso8601
+        dec.dateDecodingStrategy = .secondsSince1970
         #expect(try dec.decode(SessionInfo.self, from: data) == info)
     }
 
-    @Test func scanFindsOnlySessionsWithMovieAndCleansEmptyOnes() throws {
+    @Test func scanFindsOnlySessionsWithMovie() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let withMovie = try store.create(info)
         try Data([0, 1, 2]).write(to: withMovie.movieURL)
@@ -34,7 +34,18 @@ import Testing
 
         let found = store.scanUnfinished()
         #expect(found == [withMovie])
-        #expect(!FileManager.default.fileExists(atPath: empty.directory.path))
+        #expect(FileManager.default.fileExists(atPath: empty.directory.path))
+    }
+
+    @Test func scanKeepsExactStartTime() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var exact = info
+        exact.startedAt = Date(timeIntervalSince1970: 1_797_412_320.123456)
+        let p = try store.create(exact)
+        try Data([0, 1, 2]).write(to: p.movieURL)
+        let found = store.scanUnfinished()
+        #expect(found == [p])
+        #expect(found.first?.info == exact)
     }
 
     @Test func removeDeletesRootWhenEmpty() throws {
