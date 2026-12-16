@@ -77,9 +77,7 @@ struct SRLinkButtonStyle: ButtonStyle {
             .foregroundStyle(Color.srLink)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(Rectangle())
-            .onHover { inside in
-                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
-            }
+            .pointerStyle(.link)
             .accessibilityAddTraits(.isLink)
     }
 }
