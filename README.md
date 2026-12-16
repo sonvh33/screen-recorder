@@ -58,7 +58,7 @@ Cập nhật: chạy lại lệnh cài. Gỡ cài:
 curl -fsSL https://raw.githubusercontent.com/sonvh33/screen-recorder/main/install.sh | bash -s -- --uninstall
 ```
 
-Các bản ghi trong thư mục lưu được giữ nguyên.
+Lệnh gỡ xóa app, cài đặt và quyền của app (Screen Recording, Microphone). Các bản ghi trong thư mục lưu được giữ nguyên.
 
 ## Hạn chế đã biết
 
