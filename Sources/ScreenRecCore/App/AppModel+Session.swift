@@ -66,6 +66,7 @@ extension AppModel {
         do {
             let files = try await env.finalizer.run(input: p.movieURL, plan: plan, lenient: lenient) { [weak self] index, fraction in
                 Task { @MainActor in
+                    guard self?.phase == .finalizing else { return }
                     self?.finalize?.index = index
                     self?.finalize?.fraction = fraction
                 }
@@ -85,6 +86,7 @@ extension AppModel {
     }
 
     public func newRecording() {
+        guard phase == .saved || phase == .ready else { return }
         saved = nil
         notice = nil
         phase = .ready
@@ -158,11 +160,16 @@ extension AppModel {
         monitorTask = Task { [weak self] in
             var tick = 0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                tick += 2
-                guard let self, self.isRecording else { return }
-                if tick % 10 == 0 { await self.checkDisk() }
-                await self.checkWindow()
+                let interval = self?.monitorInterval ?? .seconds(2)
+                try? await Task.sleep(for: interval)
+                tick += 1
+                guard !Task.isCancelled, let self, self.isRecording else { return }
+                // Chạy trong Task riêng: stopAndFinalize hủy monitorTask, không được kéo theo việc dừng và tạo file.
+                let diskTick = tick % self.diskCheckEvery == 0
+                await Task { @MainActor in
+                    if diskTick { await self.checkDisk() }
+                    await self.checkWindow()
+                }.value
             }
         }
     }
@@ -190,11 +197,16 @@ extension AppModel {
         let store = RecoveryStore(saveFolder: saveFolder)
         guard let p = store.scanUnfinished().first else { return }
         let duration = await env.probeDuration(p.movieURL) ?? 0
+        guard phase == .ready else { return }
         let kind = DialogKind.recovery(date: Format.recoveryDate(p.info.startedAt), duration: Format.hms(duration))
-        if await env.dialogs.ask(kind) == .primary {
+        let first = await env.dialogs.ask(kind)
+        guard phase == .ready else { return }
+        if first == .primary {
             await runFinalize(p, duration: duration, lenient: true)
-        } else if await env.dialogs.ask(.confirmDeleteRecovery) == .secondary {
-            try? store.remove(p)
+        } else {
+            let confirm = await env.dialogs.ask(.confirmDeleteRecovery)
+            guard phase == .ready else { return }
+            if confirm == .secondary { try? store.remove(p) }
         }
     }
 
@@ -204,6 +216,8 @@ extension AppModel {
         case .recording, .paused:
             guard await env.dialogs.ask(.quitWhileRecording) == .secondary else { return false }
             await stopAndFinalize()
+            // Phiên có thể đã kết thúc lúc hộp thoại mở: đợi tạo file xong mới cho thoát.
+            while phase == .finalizing { try? await Task.sleep(for: .milliseconds(20)) }
             return true
         case .finalizing:
             return false

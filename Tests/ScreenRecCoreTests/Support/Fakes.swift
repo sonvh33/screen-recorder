@@ -52,9 +52,12 @@ final class FakeDisk: DiskSpaceProviding {
 @MainActor final class FakeDialogs: DialogPresenting {
     var answers: [DialogChoice]
     var asked: [DialogKind] = []
+    var suspend = false
+    var waiting: CheckedContinuation<Void, Never>?
     init(_ answers: [DialogChoice] = []) { self.answers = answers }
     func ask(_ kind: DialogKind) async -> DialogChoice {
         asked.append(kind)
+        if suspend { await withCheckedContinuation { waiting = $0 } }
         return answers.isEmpty ? .primary : answers.removeFirst()
     }
 }
@@ -63,9 +66,14 @@ final class FakeFinalizer: Finalizing {
     var plans: [[OutputFile]] = []
     var lenients: [Bool] = []
     var error: Error?
+    var hold = false
+    var waiting: CheckedContinuation<Void, Never>?
+    var cancelledRuns: [Bool] = []
 
     func run(input: URL, plan: [OutputFile], lenient: Bool, progress: @escaping (Int, Double) -> Void) async throws -> [SavedFile] {
         plans.append(plan)
+        cancelledRuns.append(Task.isCancelled)
+        if hold { await withCheckedContinuation { waiting = $0 } }
         lenients.append(lenient)
         if let error { throw error }
         for i in plan.indices { progress(i, 1) }

@@ -78,6 +78,8 @@ public final class AppModel {
     @ObservationIgnored var toastTask: Task<Void, Never>?
     @ObservationIgnored var startInFlight = false
     @ObservationIgnored var windowMissCount = 0
+    @ObservationIgnored var monitorInterval: Duration = .seconds(2)
+    @ObservationIgnored var diskCheckEvery = 5
 
     public init(env: AppEnvironment) {
         self.env = env

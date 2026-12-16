@@ -105,7 +105,7 @@ import Testing
         await recording(h)
         h.advance(5)
         h.session?.onStop?(.sourceGone)
-        try? await Task.sleep(for: .milliseconds(50))
+        await until { h.model.phase == .saved }
         #expect(h.model.toast == "Màn hình đang ghi đã bị ngắt nên ScreenRec đã dừng và lưu phần đã ghi.")
         #expect(h.model.phase == .saved)
     }
@@ -186,5 +186,84 @@ import Testing
         await h.model.launch()
         #expect(await h.model.confirmQuit())
         #expect(h.dialogs.asked.isEmpty)
+    }
+
+    func until(_ cond: @MainActor () -> Bool) async {
+        for _ in 0..<500 where !cond() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func quitWaitsForFinalizeInProgress() async {
+        let h = makeHarness(dialogAnswers: [.secondary])
+        await recording(h)
+        h.advance(5)
+        h.dialogs.suspend = true
+        h.finalizer.hold = true
+        let quit = Task { @MainActor in await h.model.confirmQuit() }
+        await until { h.dialogs.waiting != nil }
+        let stopper = Task { @MainActor in await h.model.stopAndFinalize() }
+        await until { h.finalizer.waiting != nil }
+        #expect(h.model.phase == .finalizing)
+        h.dialogs.waiting?.resume()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(h.model.phase == .finalizing)
+        h.finalizer.waiting?.resume()
+        #expect(await quit.value == true)
+        #expect(h.model.phase == .saved)
+        await stopper.value
+    }
+
+    @Test func recoveryDialogDoesNotRaceNewRecording() async throws {
+        let h = makeHarness(dialogAnswers: [.primary])
+        try leaveUnfinished(h, exportMp3: true)
+        h.dialogs.suspend = true
+        let launch = Task { @MainActor in await h.model.launch() }
+        await until { h.dialogs.waiting != nil }
+        h.dialogs.suspend = false
+        await h.model.startTapped()
+        #expect(h.model.phase == .recording)
+        h.dialogs.waiting?.resume()
+        await launch.value
+        #expect(h.finalizer.plans.isEmpty)
+        #expect(h.model.phase == .recording)
+    }
+
+    @Test func monitorTriggeredStopRunsUncancelled() async {
+        let h = makeHarness()
+        await recording(h)
+        h.advance(5)
+        h.model.monitorInterval = .milliseconds(10)
+        h.model.diskCheckEvery = 1
+        h.model.startMonitors()
+        h.disk.bytes = 400_000_000
+        await until { h.model.phase == .saved }
+        #expect(h.model.phase == .saved)
+        #expect(h.finalizer.cancelledRuns == [false])
+    }
+
+    @Test func windowHitResetsMissCounter() async {
+        let h = makeHarness()
+        await h.model.launch()
+        h.model.sourceKind = .window
+        await h.model.refreshWindows()
+        h.model.selectWindow(zoomWindow)
+        await h.model.startTapped()
+        h.advance(5)
+        h.sources.existingWindows = []
+        await h.model.checkIncidents()
+        h.sources.existingWindows = [zoomWindow.id]
+        await h.model.checkIncidents()
+        h.sources.existingWindows = []
+        await h.model.checkIncidents()
+        #expect(h.model.phase == .recording)
+    }
+
+    @Test func doubleStopIsNoOp() async {
+        let h = makeHarness()
+        await recording(h)
+        h.advance(5)
+        await h.model.stopAndFinalize()
+        await h.model.stopAndFinalize()
+        #expect(h.finalizer.plans.count == 1)
+        #expect(h.session?.calls.filter { $0 == "stop" }.count == 1)
     }
 }
