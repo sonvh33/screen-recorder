@@ -177,8 +177,12 @@ func makeHarness(setUp: Bool = true, screen: Bool = true, mic: MicPermission = .
 @MainActor final class SuspendingDialogs: DialogPresenting {
     var asked: [DialogKind] = []
     var continuations: [CheckedContinuation<DialogChoice, Never>] = []
+    /// When set, ask() answers at once instead of suspending, so a caller that
+    /// arrives after the test drained `continuations` can never be stranded.
+    var autoAnswer: DialogChoice?
     func ask(_ kind: DialogKind) async -> DialogChoice {
         asked.append(kind)
+        if let autoAnswer { return autoAnswer }
         return await withCheckedContinuation { continuations.append($0) }
     }
 }

@@ -197,9 +197,13 @@ import Testing
             more += 1
         }
         #expect(dialogs.asked.count == 1)
+        // Auto-answer first: a late ask() from a regressed guard returns at once
+        // and the test fails on the counts below instead of hanging.
+        dialogs.autoAnswer = .secondary
         while !dialogs.continuations.isEmpty { dialogs.continuations.removeFirst().resume(returning: .secondary) }
         await t1.value
         await t2.value
+        #expect(dialogs.asked.count == 1)
         #expect(h.sessions.value.count == 1)
         #expect(model.phase == .recording)
     }
