@@ -15,6 +15,8 @@ public protocol RecordingSessionProtocol: AnyObject {
 /// Nối CaptureEngine với TimelineMapper và IntermediateWriter. Mọi buffer và lệnh đi qua một hàng đợi nối tiếp.
 public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
     public private(set) var hasMic = false
+    /// Số buffer writer đã bỏ, đọc sau stop() (dùng cho test).
+    public private(set) var droppedBuffers = 0
     public var onStop: ((CaptureStopReason) -> Void)?
 
     private let engine: CaptureEngine
@@ -26,6 +28,13 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
     private var writer: IntermediateWriter?
     private var stopReported = false
     private var stopped = false
+    // Giữ nhịp video khi màn hình tĩnh (I7): ScreenCaptureKit không gửi khung mới khi hình không đổi,
+    // mà AVAssetWriter thiếu video thì không xả mảnh nào, tiếng dồn trong bộ nhớ và file trung gian không đọc được.
+    private var lastVideo: CMSampleBuffer?
+    private var lastVideoHost: Double?
+    private var keepAlive: DispatchSourceTimer?
+    /// Không có khung mới quá ngần này giây (theo đồng hồ host) thì ghi lại khung cuối.
+    static let keepAliveAfter = 1.0
 
     /// `offline: true` chỉ dùng trong test: append chờ input sẵn sàng thay vì bỏ buffer. Writer luôn realTime (realTime:false có thể kẹt interleave khi video chạy trước audio).
     public init(engine: CaptureEngine, movieURL: URL,
@@ -52,12 +61,16 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
             writer = w
             stopReported = false
             stopped = false
+            lastVideo = nil
+            lastVideoHost = nil
+            startKeepAlive()
         }
         do {
             try await engine.start(queue: queue)
         } catch {
             let dead: IntermediateWriter? = queue.sync {
                 defer { writer = nil }
+                stopKeepAlive()
                 return writer
             }
             dead?.cancel()
@@ -85,8 +98,10 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
         await engine.stop()
         let w: IntermediateWriter? = queue.sync {
             defer { writer = nil }
+            stopKeepAlive()
             return writer
         }
+        defer { droppedBuffers = w?.droppedBuffers ?? 0 }
         try await w?.finish()
     }
 
@@ -96,9 +111,41 @@ public final class RecordingSession: RecordingSessionProtocol, CaptureSink {
         guard let writer else { return }
         let host = CMSampleBufferGetPresentationTimeStamp(sb).seconds
         guard case let .write(t, _) = mapper.map(.video, hostTime: host) else { return }
+        lastVideo = sb
+        lastVideoHost = host
+        writeVideo(sb, at: t, to: writer)
+    }
+
+    private func writeVideo(_ sb: CMSampleBuffer, at t: Double, to writer: IntermediateWriter) {
         writer.appendVideo(sb, at: t, wait: offline)
         writer.fillAudio(to: t - 0.5, ifBehindBy: 0.5, wait: offline)
         reportWriterFailureIfNeeded(writer)
+    }
+
+    // MARK: Giữ nhịp video (chạy trên `queue`)
+
+    private func startKeepAlive() {
+        keepAlive?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
+        timer.setEventHandler { [weak self] in self?.keepVideoAlive() }
+        timer.resume()
+        keepAlive = timer
+    }
+
+    private func stopKeepAlive() {
+        keepAlive?.cancel()
+        keepAlive = nil
+        lastVideo = nil
+    }
+
+    /// Ghi lại khung cuối (đổi thời gian) nếu đã quá `keepAliveAfter` giây không có khung mới. Lúc tạm dừng thì mapper bỏ qua.
+    private func keepVideoAlive() {
+        guard !stopped, let writer, let sb = lastVideo, let last = lastVideoHost else { return }
+        let now = hostClock()
+        guard now - last >= Self.keepAliveAfter, case let .write(t, _) = mapper.map(.video, hostTime: now) else { return }
+        lastVideoHost = now
+        writeVideo(sb, at: t, to: writer)
     }
 
     public func captureDidOutputAudio(_ sb: CMSampleBuffer, track: MediaTrack) {
